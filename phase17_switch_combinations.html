@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Phase 17 — Switch Combination Experiments</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #060a10;
+      color: #e2ecf5;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+    }
+    header {
+      text-align: center;
+      margin-bottom: 14px;
+    }
+    h1 {
+      font-size: 1.35rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #7ee8fa;
+    }
+    p.subtitle {
+      font-size: 0.88rem;
+      color: #8aa0b8;
+      margin-top: 4px;
+    }
+    .exp-wrap {
+      width: 100%;
+      max-width: 1040px;
+      background: #0d141e;
+      border: 2px solid #24364a;
+      border-radius: 14px;
+      padding: 18px;
+      display: grid;
+      grid-template-columns: 1fr 310px;
+      gap: 18px;
+    }
+    @media (max-width: 860px) {
+      .exp-wrap { grid-template-columns: 1fr; }
+    }
+    .stage {
+      background: #04070b;
+      border: 1px solid #1e2d3d;
+      border-radius: 10px;
+      min-height: 420px;
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .panel {
+      background: #111a26;
+      border: 1px solid #24364a;
+      border-radius: 10px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .sw-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #0b1118;
+      border: 1px solid #26384d;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 0.82rem;
+    }
+    button {
+      padding: 6px 12px;
+      background: #1c364d;
+      color: #7ee8fa;
+      border: 1px solid #7ee8fa;
+      border-radius: 6px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button.on {
+      background: #2dd4bf;
+      color: #041014;
+    }
+    .outcome-box {
+      margin-top: auto;
+      background: #060a10;
+      border: 1px solid #1e2d3d;
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 0.82rem;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Phase 17: Switch Combination Experiments</h1>
+    <p class="subtitle">Interconnected switches alter multiple mirror orientations simultaneously to unlock special routes</p>
+  </header>
+
+  <div class="exp-wrap">
+    <div class="stage">
+      <canvas id="sw-canvas"></canvas>
+    </div>
+
+    <div class="panel">
+      <div class="sw-row">
+        <div><strong>Switch S1</strong><br><span style="color:#8aa0b8">Links M1 &amp; M2</span></div>
+        <button id="s1">OFF</button>
+      </div>
+      <div class="sw-row">
+        <div><strong>Switch S2</strong><br><span style="color:#8aa0b8">Links M2 &amp; M3</span></div>
+        <button id="s2">OFF</button>
+      </div>
+      <div class="sw-row">
+        <div><strong>Switch S3</strong><br><span style="color:#8aa0b8">Links M3 &amp; M4</span></div>
+        <button id="s3">OFF</button>
+      </div>
+      <div class="sw-row">
+        <div><strong>Switch S4</strong><br><span style="color:#8aa0b8">Links M1 &amp; M4</span></div>
+        <button id="s4">OFF</button>
+      </div>
+
+      <div class="outcome-box" id="outcome-box">
+        <strong>Outcome:</strong> Route Alpha<br>
+        <strong>Discovered:</strong> 1 / 4
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('sw-canvas');
+    const ctx = canvas.getContext('2d');
+    const outcomeBox = document.getElementById('outcome-box');
+
+    const sw = { s1: false, s2: false, s3: false, s4: false };
+    const discovered = new Set();
+
+    ['s1', 's2', 's3', 's4'].forEach((id) => {
+      const btn = document.getElementById(id);
+      btn.addEventListener('click', () => {
+        sw[id] = !sw[id];
+        btn.textContent = sw[id] ? 'ON' : 'OFF';
+        btn.classList.toggle('on', sw[id]);
+        draw();
+      });
+    });
+
+    function getMirrors() {
+      // Coupled XOR logic for mirror orientations (+45 or -45)
+      return {
+        m1: (sw.s1 !== sw.s4) ? -1 : 1,
+        m2: (sw.s1 !== sw.s2) ? -1 : 1,
+        m3: (sw.s2 !== sw.s3) ? -1 : 1,
+        m4: (sw.s3 !== sw.s4) ? -1 : 1
+      };
+    }
+
+    function resize() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      canvas.width = rect.width;
+      canvas.height = rect.height;
+      draw();
+    }
+    window.addEventListener('resize', resize);
+
+    function draw() {
+      const W = canvas.width;
+      const H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+
+      const m = getMirrors();
+      const yTop = H * 0.25, yMid = H * 0.50, yBot = H * 0.75;
+      const x1 = W * 0.28, x2 = W * 0.62, xRx = W - 60;
+
+      // Emitter
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(20, yMid - 12, 24, 24);
+
+      const drawM = (x, y, dir, lbl) => {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate((dir * Math.PI) / 4);
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(-20, -3, 40, 6);
+        ctx.restore();
+        ctx.fillStyle = '#8aa0b8';
+        ctx.font = '11px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(lbl, x, y + 26);
+      };
+
+      drawM(x1, yMid, m.m1, 'M1');
+      drawM(x1, yTop, m.m2, 'M2');
+      drawM(x2, yTop, m.m3, 'M3');
+      drawM(x2, yBot, m.m4, 'M4');
+
+      // Trace route
+      ctx.strokeStyle = '#7ee8fa';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(44, yMid);
+      ctx.lineTo(x1, yMid);
+
+      let outcome = 'Deflected (No Receiver)';
+      if (m.m1 === -1) {
+        ctx.lineTo(x1, yTop);
+        if (m.m2 === 1) {
+          ctx.lineTo(x2, yTop);
+          if (m.m3 === 1) {
+            ctx.lineTo(xRx, yTop);
+            outcome = 'Route Alpha: Ember Vault';
+          } else {
+            ctx.lineTo(x2, yBot);
+            if (m.m4 === -1) {
+              ctx.lineTo(xRx, yBot);
+              outcome = 'Route Beta: Tide Vault';
+            }
+          }
+        } else {
+          ctx.lineTo(30, yTop);
+          outcome = 'Route Gamma: Feedback Loop';
+        }
+      } else {
+        ctx.lineTo(x1, yBot);
+        ctx.lineTo(x2, yBot);
+        if (m.m4 === 1) {
+          ctx.lineTo(xRx, yBot);
+          outcome = 'Route Omega: Crystal Core';
+        }
+      }
+      ctx.stroke();
+
+      if (outcome.startsWith('Route')) discovered.add(outcome);
+
+      // Receivers
+      [
+        { y: yTop, col: '#fb923c', lbl: 'Alpha' },
+        { y: yBot, col: '#38bdf8', lbl: 'Beta / Omega' }
+      ].forEach((rx) => {
+        ctx.fillStyle = '#131d29';
+        ctx.strokeStyle = rx.col;
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(xRx, rx.y, 18, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      });
+
+      outcomeBox.innerHTML = `<strong>Outcome:</strong> ${outcome}<br><strong>Discovered:</strong> ${discovered.size} / 4 Routes`;
+    }
+
+    resize();
+  </script>
+</body>
+</html>
