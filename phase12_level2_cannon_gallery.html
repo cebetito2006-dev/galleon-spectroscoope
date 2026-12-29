@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Phase 12 — Level 2: The Cannon Gallery</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: radial-gradient(circle at 50% 25%, #121822, #05080d);
+      color: #e2ecf5;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+    }
+    header {
+      text-align: center;
+      margin-bottom: 14px;
+    }
+    h1 {
+      font-size: 1.35rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #fb923c;
+    }
+    p.subtitle {
+      font-size: 0.88rem;
+      color: #8aa0b8;
+      margin-top: 4px;
+    }
+    .gallery-wrap {
+      width: 100%;
+      max-width: 1040px;
+      background: #0d141e;
+      border: 2px solid #3a4659;
+      border-radius: 14px;
+      padding: 18px;
+      display: grid;
+      grid-template-columns: 1fr 300px;
+      gap: 18px;
+    }
+    @media (max-width: 860px) {
+      .gallery-wrap { grid-template-columns: 1fr; }
+    }
+    .stage {
+      background: #04070b;
+      border: 2px solid #1e2d3d;
+      border-radius: 10px;
+      min-height: 430px;
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .hud {
+      background: #111a26;
+      border: 1px solid #24364a;
+      border-radius: 10px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .ctrl-card {
+      background: #0b1118;
+      border: 1px solid #26384d;
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.84rem;
+    }
+    button {
+      padding: 6px 12px;
+      background: #1c364d;
+      color: #7ee8fa;
+      border: 1px solid #7ee8fa;
+      border-radius: 6px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .status-box {
+      margin-top: auto;
+      padding: 12px;
+      border-radius: 8px;
+      background: #1f1418;
+      border: 1px solid #7f1d1d;
+      text-align: center;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #f87171;
+    }
+    .status-box.cleared {
+      background: #0f2922;
+      border-color: #4ade80;
+      color: #4ade80;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Phase 12 — Level 2: The Cannon Gallery</h1>
+    <p class="subtitle">Shift the heavy cannon ballast and rotate 45° mirrors to power both elemental locks</p>
+  </header>
+
+  <div class="gallery-wrap">
+    <div class="stage">
+      <canvas id="cannon-canvas"></canvas>
+    </div>
+
+    <div class="hud">
+      <div class="ctrl-card">
+        <div>Cannon Ballast<br><span id="ballast-lbl" style="color:#fb923c;font-family:monospace">Center (Blocking)</span></div>
+        <button id="shift-btn">Shift Ballast</button>
+      </div>
+
+      <div class="ctrl-card">
+        <div>Mirror M1<br><span id="m1-lbl" style="color:#ffd166;font-family:monospace">+45°</span></div>
+        <button id="m1-btn">Rotate 45°</button>
+      </div>
+
+      <div class="ctrl-card">
+        <div>Mirror M2<br><span id="m2-lbl" style="color:#ffd166;font-family:monospace">-45°</span></div>
+        <button id="m2-btn">Rotate 45°</button>
+      </div>
+
+      <div class="ctrl-card">
+        <div>Mirror M3<br><span id="m3-lbl" style="color:#ffd166;font-family:monospace">Bypass</span></div>
+        <button id="m3-btn">Rotate 45°</button>
+      </div>
+
+      <div class="status-box" id="status-box">Locks Active: 0 / 2</div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('cannon-canvas');
+    const ctx = canvas.getContext('2d');
+
+    let ballastPos = 'center'; // 'top' | 'center' | 'bottom'
+    let m1 = 'pos45'; // 'pos45' | 'neg45'
+    let m2 = 'neg45';
+    let m3 = 'bypass'; // 'pos45' | 'neg45' | 'bypass'
+
+    const ballastLbl = document.getElementById('ballast-lbl');
+    const m1Lbl = document.getElementById('m1-lbl');
+    const m2Lbl = document.getElementById('m2-lbl');
+    const m3Lbl = document.getElementById('m3-lbl');
+    const statusBox = document.getElementById('status-box');
+
+    document.getElementById('shift-btn').addEventListener('click', () => {
+      ballastPos = ballastPos === 'center' ? 'bottom' : ballastPos === 'bottom' ? 'top' : 'center';
+      ballastLbl.textContent = ballastPos === 'center' ? 'Center (Blocking)' : ballastPos === 'bottom' ? 'Lowered (Clear)' : 'Raised (Clear)';
+    });
+
+    document.getElementById('m1-btn').addEventListener('click', () => {
+      m1 = m1 === 'pos45' ? 'neg45' : 'pos45';
+      m1Lbl.textContent = m1 === 'pos45' ? '+45°' : '-45°';
+    });
+
+    document.getElementById('m2-btn').addEventListener('click', () => {
+      m2 = m2 === 'pos45' ? 'neg45' : 'pos45';
+      m2Lbl.textContent = m2 === 'pos45' ? '+45°' : '-45°';
+    });
+
+    document.getElementById('m3-btn').addEventListener('click', () => {
+      m3 = m3 === 'bypass' ? 'pos45' : m3 === 'pos45' ? 'neg45' : 'bypass';
+      m3Lbl.textContent = m3 === 'bypass' ? 'Bypass' : m3 === 'pos45' ? '+45°' : '-45°';
+    });
+
+    function resize() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      canvas.width = rect.width;
+      canvas.height = rect.height;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    function draw() {
+      const W = canvas.width;
+      const H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+
+      const yTop = H * 0.24;
+      const yMid = H * 0.50;
+      const yBot = H * 0.76;
+
+      // Cannon Ballast
+      const cannonY = ballastPos === 'top' ? yTop : ballastPos === 'center' ? yMid : yBot;
+      ctx.fillStyle = '#334155';
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 2;
+      ctx.fillRect(W * 0.44 - 28, cannonY - 22, 56, 44);
+      ctx.strokeRect(W * 0.44 - 28, cannonY - 22, 56, 44);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = '10px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('CANNON', W * 0.44, cannonY + 4);
+
+      // Emitter at (40, yMid)
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(20, yMid - 12, 24, 24);
+
+      // Mirrors
+      const m1x = W * 0.24, m1y = yMid;
+      const m2x = W * 0.24, m2y = yTop;
+      const m3x = W * 0.62, m3y = yTop;
+
+      const drawMirror = (x, y, state, label) => {
+        ctx.save();
+        ctx.translate(x, y);
+        if (state === 'bypass') {
+          ctx.strokeStyle = '#334e68';
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath(); ctx.arc(0, 0, 14, 0, Math.PI * 2); ctx.stroke();
+        } else {
+          ctx.rotate(state === 'pos45' ? Math.PI / 4 : -Math.PI / 4);
+          ctx.fillStyle = '#cbd5e1';
+          ctx.fillRect(-20, -3, 40, 6);
+        }
+        ctx.restore();
+        ctx.fillStyle = '#8aa0b8';
+        ctx.font = '11px monospace';
+        ctx.fillText(label, x, y + 26);
+      };
+
+      drawMirror(m1x, m1y, m1, 'M1');
+      drawMirror(m2x, m2y, m2, 'M2');
+      drawMirror(m3x, m3y, m3, 'M3');
+
+      // Receivers: Tide (486nm) at (W-60, yTop) and Ember (589nm) at (W-60, yMid)
+      const rx1 = { x: W - 60, y: yTop, col: '#38bdf8', lit: false, name: 'Tide (486nm)' };
+      const rx2 = { x: W - 60, y: yMid, col: '#fb923c', lit: false, name: 'Ember (589nm)' };
+
+      // Trace beam
+      ctx.strokeStyle = '#7ee8fa';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(44, yMid);
+      ctx.lineTo(m1x, m1y);
+
+      if (m1 === 'neg45') {
+        // Goes UP to M2
+        ctx.lineTo(m2x, m2y);
+        if (m2 === 'pos45') {
+          // Goes RIGHT toward M3 / Rx1
+          if (ballastPos === 'top') {
+            ctx.lineTo(W * 0.44 - 28, yTop);
+          } else {
+            ctx.lineTo(m3x, m3y);
+            if (m3 === 'bypass') {
+              ctx.lineTo(rx1.x, rx1.y);
+              rx1.lit = true;
+            } else if (m3 === 'pos45') {
+              ctx.lineTo(m3x, yMid);
+              ctx.lineTo(rx2.x, rx2.y);
+              rx2.lit = true;
+            }
+          }
+        }
+      } else {
+        // M1 pos45 goes DOWN
+        ctx.lineTo(m1x, yBot);
+      }
+      ctx.stroke();
+
+      [rx1, rx2].forEach((rx) => {
+        ctx.fillStyle = rx.lit ? rx.col : '#131d29';
+        ctx.strokeStyle = rx.col;
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(rx.x, rx.y, 18, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '11px sans-serif';
+        ctx.fillText(rx.name, rx.x, rx.y + 32);
+      });
+
+      const litCount = (rx1.lit ? 1 : 0) + (rx2.lit ? 1 : 0);
+      if (litCount > 0) {
+        statusBox.textContent = `Receiver Powered! (${rx1.lit ? 'Tide' : 'Ember'} Unlocked)`;
+        statusBox.classList.add('cleared');
+      } else {
+        statusBox.textContent = 'Locks Active: Clear ballast & align M1/M2/M3';
+        statusBox.classList.remove('cleared');
+      }
+
+      requestAnimationFrame(draw);
+    }
+
+    draw();
+  </script>
+</body>
+</html>
