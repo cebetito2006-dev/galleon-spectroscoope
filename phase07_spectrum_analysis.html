@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Phase 07 — Interactive Spectrum Analysis</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #060a10;
+      color: #e2ecf5;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+    }
+    header {
+      text-align: center;
+      margin-bottom: 16px;
+    }
+    h1 {
+      font-size: 1.35rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #7ee8fa;
+    }
+    p.subtitle {
+      font-size: 0.88rem;
+      color: #8aa0b8;
+      margin-top: 4px;
+    }
+    .analyzer {
+      width: 100%;
+      max-width: 1040px;
+      background: #0d141e;
+      border: 2px solid #24364a;
+      border-radius: 14px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .badge {
+      font-family: monospace;
+      font-size: 0.9rem;
+      padding: 6px 12px;
+      background: #13202e;
+      border: 1px solid #2d445c;
+      border-radius: 8px;
+      color: #ffd166;
+    }
+    .spec-panel {
+      background: #04070b;
+      border: 1px solid #1e2d3d;
+      border-radius: 10px;
+      padding: 12px;
+      position: relative;
+    }
+    .spec-label {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #8aa0b8;
+      margin-bottom: 6px;
+    }
+    canvas#main-spec {
+      display: block;
+      width: 100%;
+      height: 110px;
+      cursor: crosshair;
+    }
+    canvas#ref-spec {
+      display: block;
+      width: 100%;
+      height: 75px;
+    }
+    .loupe-row {
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      gap: 16px;
+      align-items: center;
+    }
+    @media (max-width: 760px) {
+      .loupe-row { grid-template-columns: 1fr; }
+    }
+    .loupe-box {
+      background: #04070b;
+      border: 2px solid #7ee8fa;
+      border-radius: 10px;
+      padding: 10px;
+      text-align: center;
+    }
+    canvas#loupe {
+      display: block;
+      width: 100%;
+      height: 90px;
+      border-radius: 6px;
+    }
+    .loupe-nm {
+      font-family: monospace;
+      font-size: 0.95rem;
+      color: #7ee8fa;
+      margin-top: 6px;
+    }
+    .controls-box {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    button {
+      padding: 8px 14px;
+      background: #131d29;
+      color: #cbd5e1;
+      border: 1px solid #2b4057;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.active {
+      background: #1c364d;
+      color: #7ee8fa;
+      border-color: #7ee8fa;
+    }
+    button.primary {
+      background: linear-gradient(180deg, #2dd4bf, #0d9488);
+      color: #041014;
+      border: none;
+    }
+    .feedback {
+      font-size: 0.9rem;
+      font-weight: 600;
+      min-height: 1.3em;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Phase 07: Interactive Spectrum Analysis</h1>
+    <p class="subtitle">Use the 5× optical loupe and reference overlay to identify the unknown elemental sample</p>
+  </header>
+
+  <div class="analyzer">
+    <div class="top-bar">
+      <div class="badge" id="sample-badge">Unknown Vault Sample #1</div>
+      <div class="badge" id="score-badge">Solved: 0</div>
+      <button id="next-btn">New Mystery Sample</button>
+    </div>
+
+    <div class="spec-panel">
+      <div class="spec-label">Unknown Sample Spectrum (Hover to Magnify)</div>
+      <canvas id="main-spec"></canvas>
+    </div>
+
+    <div class="spec-panel">
+      <div class="spec-label">Reference Comparison Overlay: <span id="ref-name" style="color:#ffd166">Hydrogen (H)</span></div>
+      <canvas id="ref-spec"></canvas>
+    </div>
+
+    <div class="loupe-row">
+      <div class="loupe-box">
+        <canvas id="loupe"></canvas>
+        <div class="loupe-nm" id="loupe-nm">550.0 nm (5× Loupe)</div>
+      </div>
+
+      <div class="controls-box">
+        <div>
+          <div class="spec-label">1. Select Reference to Compare</div>
+          <div class="btn-group" id="ref-buttons"></div>
+        </div>
+        <div>
+          <div class="spec-label">2. Submit Elemental Identity</div>
+          <div class="btn-group">
+            <button class="primary" id="submit-btn">Confirm Match with Selected Reference</button>
+          </div>
+        </div>
+        <div class="feedback" id="feedback"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const catalog = [
+      { key: 'hydrogen', name: 'Hydrogen (H)', lines: [410.2, 434.0, 486.1, 656.3] },
+      { key: 'sodium',   name: 'Sodium (Na)',   lines: [498.3, 568.8, 589.0, 589.6] },
+      { key: 'mercury',  name: 'Mercury (Hg)',  lines: [404.7, 435.8, 546.1, 577.0, 579.1] },
+      { key: 'neon',     name: 'Neon (Ne)',     lines: [585.2, 603.0, 614.3, 633.4, 640.2, 650.7] },
+      { key: 'abyssal',  name: 'Abyssal Crystal', lines: [442.0, 501.0, 532.0, 618.5] }
+    ];
+
+    let mysteryIdx = 0;
+    let refKey = 'hydrogen';
+    let solved = 0;
+    let cursorNm = 550;
+
+    const mainCanvas = document.getElementById('main-spec');
+    const mCtx = mainCanvas.getContext('2d');
+    const refCanvas = document.getElementById('ref-spec');
+    const rCtx = refCanvas.getContext('2d');
+    const loupeCanvas = document.getElementById('loupe');
+    const lCtx = loupeCanvas.getContext('2d');
+
+    const refButtons = document.getElementById('ref-buttons');
+    const refName = document.getElementById('ref-name');
+    const loupeNm = document.getElementById('loupe-nm');
+    const feedback = document.getElementById('feedback');
+    const sampleBadge = document.getElementById('sample-badge');
+    const scoreBadge = document.getElementById('score-badge');
+
+    catalog.forEach((el) => {
+      const btn = document.createElement('button');
+      btn.textContent = el.name;
+      btn.className = el.key === refKey ? 'active' : '';
+      btn.addEventListener('click', () => {
+        refKey = el.key;
+        refName.textContent = el.name;
+        document.querySelectorAll('#ref-buttons button').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        drawAll();
+      });
+      refButtons.appendChild(btn);
+    });
+
+    function nmToRGB(nm) {
+      let r = 0, g = 0, b = 0;
+      if (nm >= 380 && nm < 440) { r = -(nm - 440) / 60; b = 1; }
+      else if (nm < 490) { g = (nm - 440) / 50; b = 1; }
+      else if (nm < 510) { g = 1; b = -(nm - 510) / 20; }
+      else if (nm < 580) { r = (nm - 510) / 70; g = 1; }
+      else if (nm < 645) { r = 1; g = -(nm - 645) / 65; }
+      else if (nm <= 750) { r = 1; }
+      return [Math.round(r * 255), Math.round(g * 255), Math.round(b * 255)];
+    }
+
+    function drawSpectrum(ctx, W, H, lines, minNm, maxNm) {
+      ctx.clearRect(0, 0, W, H);
+      for (let x = 0; x < W; x++) {
+        const nm = minNm + (x / W) * (maxNm - minNm);
+        const [r, g, b] = nmToRGB(nm);
+        ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
+        ctx.fillRect(x, 0, 1, H - 20);
+      }
+      lines.forEach((nm) => {
+        if (nm < minNm || nm > maxNm) return;
+        const x = ((nm - minNm) / (maxNm - minNm)) * W;
+        ctx.fillStyle = 'rgba(4, 7, 11, 0.94)';
+        ctx.fillRect(x - 2, 0, 4, H - 20);
+      });
+      ctx.fillStyle = '#8aa0b8';
+      ctx.font = '10px monospace';
+      ctx.textAlign = 'center';
+      const step = maxNm - minNm > 100 ? 50 : 10;
+      for (let nm = Math.ceil(minNm / step) * step; nm <= maxNm; nm += step) {
+        const x = ((nm - minNm) / (maxNm - minNm)) * W;
+        ctx.fillText(`${nm}`, x, H - 5);
+      }
+    }
+
+    function drawAll() {
+      const mystery = catalog[mysteryIdx];
+      const ref = catalog.find((c) => c.key === refKey);
+
+      drawSpectrum(mCtx, mainCanvas.width, mainCanvas.height, mystery.lines, 380, 750);
+      drawSpectrum(rCtx, refCanvas.width, refCanvas.height, ref.lines, 380, 750);
+
+      // Loupe (5x zoom: ±37 nm window)
+      const minL = Math.max(380, cursorNm - 37);
+      const maxL = Math.min(750, cursorNm + 37);
+      drawSpectrum(lCtx, loupeCanvas.width, loupeCanvas.height, mystery.lines, minL, maxL);
+
+      // Center reticle in loupe
+      lCtx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
+      lCtx.lineWidth = 1;
+      lCtx.beginPath();
+      lCtx.moveTo(loupeCanvas.width / 2, 0);
+      lCtx.lineTo(loupeCanvas.width / 2, loupeCanvas.height - 20);
+      lCtx.stroke();
+    }
+
+    function resize() {
+      mainCanvas.width = mainCanvas.parentElement.clientWidth - 24;
+      mainCanvas.height = 110;
+      refCanvas.width = refCanvas.parentElement.clientWidth - 24;
+      refCanvas.height = 75;
+      loupeCanvas.width = loupeCanvas.parentElement.clientWidth - 20;
+      loupeCanvas.height = 90;
+      drawAll();
+    }
+    window.addEventListener('resize', resize);
+
+    mainCanvas.addEventListener('mousemove', (e) => {
+      const rect = mainCanvas.getBoundingClientRect();
+      const x = Math.max(0, Math.min(rect.width, e.clientX - rect.left));
+      cursorNm = 380 + (x / rect.width) * (750 - 380);
+      loupeNm.textContent = `${cursorNm.toFixed(1)} nm (5× Loupe)`;
+      drawAll();
+    });
+
+    document.getElementById('submit-btn').addEventListener('click', () => {
+      const mystery = catalog[mysteryIdx];
+      if (refKey === mystery.key) {
+        solved++;
+        scoreBadge.textContent = `Solved: ${solved}`;
+        feedback.style.color = '#4ade80';
+        feedback.textContent = `Correct! Sample identified as ${mystery.name}.`;
+      } else {
+        feedback.style.color = '#f87171';
+        feedback.textContent = 'Mismatch — compare the dark absorption lines more closely with the loupe.';
+      }
+    });
+
+    document.getElementById('next-btn').addEventListener('click', () => {
+      mysteryIdx = (mysteryIdx + 1) % catalog.length;
+      sampleBadge.textContent = `Unknown Vault Sample #${mysteryIdx + 1}`;
+      feedback.textContent = '';
+      drawAll();
+    });
+
+    resize();
+  </script>
+</body>
+</html>
