@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Phase 15 — Level 5: The Admiral's Vault</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: radial-gradient(circle at 50% 20%, #1a1610, #050508);
+      color: #f4e8d1;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+    }
+    header {
+      text-align: center;
+      margin-bottom: 14px;
+    }
+    h1 {
+      font-size: 1.4rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #ffd166;
+      text-shadow: 0 0 14px rgba(255, 209, 102, 0.4);
+    }
+    p.subtitle {
+      font-size: 0.88rem;
+      color: #a89f91;
+      margin-top: 4px;
+    }
+    .vault-wrap {
+      width: 100%;
+      max-width: 1060px;
+      background: #12100d;
+      border: 3px solid #b8862d;
+      border-radius: 14px;
+      padding: 18px;
+      display: grid;
+      grid-template-columns: 1fr 310px;
+      gap: 18px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75);
+    }
+    @media (max-width: 880px) {
+      .vault-wrap { grid-template-columns: 1fr; }
+    }
+    .stage {
+      background: #05060a;
+      border: 2px solid #4a3818;
+      border-radius: 10px;
+      min-height: 440px;
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .hud {
+      background: #171410;
+      border: 1px solid #4a3818;
+      border-radius: 10px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .ctrl-card {
+      background: #0f0d0a;
+      border: 1px solid #3d2e14;
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.82rem;
+    }
+    button {
+      padding: 6px 12px;
+      background: linear-gradient(180deg, #c9973e, #8f6520);
+      color: #140e07;
+      border: 1px solid #ffd166;
+      border-radius: 6px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .locks-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .lock-item {
+      display: flex;
+      justify-content: space-between;
+      padding: 6px 10px;
+      border-radius: 6px;
+      background: #0b0a08;
+      border: 1px solid #332714;
+      font-size: 0.8rem;
+      font-family: monospace;
+    }
+    .lock-item.on {
+      border-color: #4ade80;
+      color: #4ade80;
+    }
+    .final-banner {
+      margin-top: auto;
+      padding: 12px;
+      border-radius: 8px;
+      background: #241416;
+      border: 2px solid #7f1d1d;
+      text-align: center;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #f87171;
+    }
+    .final-banner.victory {
+      background: #0f2922;
+      border-color: #4ade80;
+      color: #4ade80;
+      box-shadow: 0 0 22px rgba(74, 222, 128, 0.3);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Phase 15 — Level 5: The Admiral's Vault</h1>
+    <p class="subtitle">Synchronize paired mirrors, evade erratic cannon blasts, and unlock all 3 elemental seals</p>
+  </header>
+
+  <div class="vault-wrap">
+    <div class="stage">
+      <canvas id="vault-canvas"></canvas>
+    </div>
+
+    <div class="hud">
+      <div class="ctrl-card">
+        <div>Sync Mirror Pair A<br><span id="syncA-lbl" style="color:#ffd166;font-family:monospace">+45° / -45°</span></div>
+        <button id="syncA-btn">Flip Pair A</button>
+      </div>
+
+      <div class="ctrl-card">
+        <div>Sync Mirror Pair B<br><span id="syncB-lbl" style="color:#ffd166;font-family:monospace">Bypass</span></div>
+        <button id="syncB-btn">Cycle Pair B</button>
+      </div>
+
+      <div class="ctrl-card">
+        <div>Master Prism<br><span id="prism-lbl" style="color:#7ee8fa;font-family:monospace">0°</span></div>
+        <input type="range" id="prism-ctrl" min="-20" max="20" step="2" value="0" style="width:110px" />
+      </div>
+
+      <div class="locks-list">
+        <div class="lock-item" id="lk-ember"><span>Ember Seal (589 nm)</span><span>LOCKED</span></div>
+        <div class="lock-item" id="lk-crystal"><span>Crystal Seal (532 nm)</span><span>LOCKED</span></div>
+        <div class="lock-item" id="lk-tide"><span>Tide Seal (486 nm)</span><span>LOCKED</span></div>
+      </div>
+
+      <div class="final-banner" id="final-banner">ADMIRAL'S VAULT: SEALED</div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('vault-canvas');
+    const ctx = canvas.getContext('2d');
+
+    let syncA = 0; // 0 or 1
+    let syncB = 0; // 0: bypass, 1: active
+    let t = 0;
+
+    const prismCtrl = document.getElementById('prism-ctrl');
+    const prismLbl = document.getElementById('prism-lbl');
+    const syncALbl = document.getElementById('syncA-lbl');
+    const syncBLbl = document.getElementById('syncB-lbl');
+    const finalBanner = document.getElementById('final-banner');
+
+    const locks = { ember: false, crystal: false, tide: false };
+
+    document.getElementById('syncA-btn').addEventListener('click', () => {
+      syncA = 1 - syncA;
+      syncALbl.textContent = syncA === 0 ? '+45° / -45°' : '-45° / +45°';
+    });
+    document.getElementById('syncB-btn').addEventListener('click', () => {
+      syncB = 1 - syncB;
+      syncBLbl.textContent = syncB === 0 ? 'Bypass' : 'Aligned (45°)';
+    });
+
+    function resize() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      canvas.width = rect.width;
+      canvas.height = rect.height;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    function draw() {
+      t += 0.025;
+      const W = canvas.width;
+      const H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+
+      const prismDeg = parseInt(prismCtrl.value, 10);
+      prismLbl.textContent = `${prismDeg}°`;
+
+      // Unpredictable Cannon Hazard
+      const cannonY = H * 0.5 + Math.sin(t * 1.3) * Math.cos(t * 0.7) * (H * 0.34);
+      const cannonX = W * 0.32;
+      ctx.fillStyle = 'rgba(248, 113, 113, 0.75)';
+      ctx.beginPath();
+      ctx.arc(cannonX, cannonY, 22, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Emitter
+      const ey = H * 0.5;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(20, ey - 12, 24, 24);
+
+      const blocked = Math.abs(cannonY - ey) < 28;
+      const px = W * 0.48, py = ey;
+
+      ctx.strokeStyle = blocked ? 'rgba(248,113,113,0.35)' : '#ffffff';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(44, ey);
+      ctx.lineTo(blocked ? cannonX : px, ey);
+      ctx.stroke();
+
+      // Master Prism
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate((prismDeg * Math.PI) / 180);
+      ctx.fillStyle = 'rgba(126, 232, 250, 0.22)';
+      ctx.strokeStyle = '#7ee8fa';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(0, -34); ctx.lineTo(30, 24); ctx.lineTo(-30, 24); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.restore();
+
+      const rxX = W - 60;
+      const targets = [
+        { key: 'ember',   y: H * 0.22, col: '#fb923c', dy: -90 },
+        { key: 'crystal', y: H * 0.50, col: '#4ade80', dy: 0 },
+        { key: 'tide',    y: H * 0.78, col: '#38bdf8', dy: 90 }
+      ];
+
+      if (!blocked && syncB === 1) {
+        targets.forEach((tg) => {
+          const ty = py + tg.dy + prismDeg * 2.0;
+          ctx.strokeStyle = tg.col;
+          ctx.lineWidth = 3.5;
+          ctx.beginPath();
+          ctx.moveTo(px + 14, py);
+          ctx.lineTo(rxX, ty);
+          ctx.stroke();
+
+          if (Math.abs(ty - tg.y) < 18) locks[tg.key] = true;
+        });
+      }
+
+      targets.forEach((tg) => {
+        const isOn = locks[tg.key];
+        ctx.fillStyle = isOn ? tg.col : '#171410';
+        ctx.strokeStyle = tg.col;
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(rxX, tg.y, 18, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+        const el = document.getElementById(`lk-${tg.key}`);
+        el.classList.toggle('on', isOn);
+        el.lastElementChild.textContent = isOn ? 'UNLOCKED' : 'LOCKED';
+      });
+
+      if (locks.ember && locks.crystal && locks.tide) {
+        finalBanner.textContent = "ADMIRAL'S VAULT UNLOCKED!";
+        finalBanner.classList.add('victory');
+      }
+
+      requestAnimationFrame(draw);
+    }
+
+    draw();
+  </script>
+</body>
+</html>
