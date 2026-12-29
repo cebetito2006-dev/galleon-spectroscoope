@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Phase 09 — Multi-Component Optical Circuits</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #060a10;
+      color: #e2ecf5;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+    }
+    header {
+      text-align: center;
+      margin-bottom: 14px;
+    }
+    h1 {
+      font-size: 1.35rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #7ee8fa;
+    }
+    p.subtitle {
+      font-size: 0.88rem;
+      color: #8aa0b8;
+      margin-top: 4px;
+    }
+    .toolbar {
+      width: 100%;
+      max-width: 1020px;
+      background: #0d141e;
+      border: 2px solid #24364a;
+      border-radius: 12px;
+      padding: 12px 16px;
+      margin-bottom: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .tool-btn {
+      padding: 7px 12px;
+      background: #131d29;
+      color: #cbd5e1;
+      border: 1px solid #2b4057;
+      border-radius: 7px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tool-btn.active {
+      background: #1c364d;
+      color: #7ee8fa;
+      border-color: #7ee8fa;
+    }
+    .tool-btn.preset {
+      margin-left: auto;
+      background: #19322b;
+      color: #4ade80;
+      border-color: #2dd4bf;
+    }
+    .board-wrap {
+      width: 100%;
+      max-width: 1020px;
+      background: #04070b;
+      border: 2px solid #1e2d3d;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 460px;
+      cursor: pointer;
+    }
+    .status-bar {
+      width: 100%;
+      max-width: 1020px;
+      margin-top: 12px;
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .rx-badge {
+      flex: 1;
+      min-width: 180px;
+      padding: 10px 14px;
+      background: #0d141e;
+      border: 1px solid #24364a;
+      border-radius: 8px;
+      font-size: 0.84rem;
+      display: flex;
+      justify-content: space-between;
+    }
+    .rx-badge.lit {
+      border-color: #4ade80;
+      box-shadow: 0 0 14px rgba(74, 222, 128, 0.2);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Phase 09: Multi-Component Optical Circuits</h1>
+    <p class="subtitle">Click grid cells to place/rotate prisms, 45° mirrors, lenses, and wavelength filters</p>
+  </header>
+
+  <div class="toolbar" id="toolbar">
+    <button class="tool-btn active" data-tool="mirror_pos">Mirror (+45°)</button>
+    <button class="tool-btn" data-tool="mirror_neg">Mirror (-45°)</button>
+    <button class="tool-btn" data-tool="prism">Dispersion Prism</button>
+    <button class="tool-btn" data-tool="lens">Focusing Lens</button>
+    <button class="tool-btn" data-tool="filter_r">Red Filter (650nm)</button>
+    <button class="tool-btn" data-tool="filter_g">Green Filter (532nm)</button>
+    <button class="tool-btn" data-tool="filter_b">Blue Filter (460nm)</button>
+    <button class="tool-btn" data-tool="erase">Erase</button>
+    <button class="tool-btn preset" id="preset-btn">Load Preset</button>
+    <button class="tool-btn" id="clear-btn">Clear</button>
+  </div>
+
+  <div class="board-wrap">
+    <canvas id="circuit"></canvas>
+  </div>
+
+  <div class="status-bar" id="status-bar"></div>
+
+  <script>
+    const COLS = 8, ROWS = 5;
+    const canvas = document.getElementById('circuit');
+    const ctx = canvas.getContext('2d');
+    const statusBar = document.getElementById('status-bar');
+
+    let selectedTool = 'mirror_pos';
+    let grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+
+    const emitter = { r: 2, c: 0 };
+    const receivers = [
+      { r: 0, c: 7, band: 'R', name: 'Ember Receiver (650 nm)',   color: '#ef4444', lit: false },
+      { r: 2, c: 7, band: 'G', name: 'Crystal Receiver (532 nm)', color: '#4ade80', lit: false },
+      { r: 4, c: 7, band: 'B', name: 'Tide Receiver (460 nm)',    color: '#38bdf8', lit: false }
+    ];
+
+    document.querySelectorAll('.tool-btn[data-tool]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tool-btn[data-tool]').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        selectedTool = btn.dataset.tool;
+      });
+    });
+
+    function loadPreset() {
+      grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+      grid[2][2] = 'prism';
+      grid[2][4] = 'lens';
+      grid[2][5] = 'filter_g';
+      grid[1][2] = 'mirror_neg';
+      grid[0][2] = 'mirror_neg';
+      grid[0][5] = 'filter_r';
+      grid[3][2] = 'mirror_pos';
+      grid[4][2] = 'mirror_pos';
+      grid[4][5] = 'filter_b';
+    }
+
+    document.getElementById('preset-btn').addEventListener('click', () => {
+      loadPreset();
+      draw();
+    });
+
+    document.getElementById('clear-btn').addEventListener('click', () => {
+      grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+      draw();
+    });
+
+    function resize() {
+      canvas.width = canvas.parentElement.clientWidth;
+      canvas.height = 460;
+      draw();
+    }
+    window.addEventListener('resize', resize);
+
+    canvas.addEventListener('click', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const c = Math.floor(((e.clientX - rect.left) / rect.width) * COLS);
+      const r = Math.floor(((e.clientY - rect.top) / rect.height) * ROWS);
+      if (c === emitter.c && r === emitter.r) return;
+      if (receivers.some((rx) => rx.c === c && rx.r === r)) return;
+
+      grid[r][c] = selectedTool === 'erase' ? null : selectedTool;
+      draw();
+    });
+
+    function bandColor(band) {
+      if (band === 'W') return '#ffffff';
+      if (band === 'R') return '#ef4444';
+      if (band === 'G') return '#4ade80';
+      return '#38bdf8';
+    }
+
+    function traceRays(cellW, cellH) {
+      receivers.forEach((rx) => (rx.lit = false));
+      const segments = [];
+      const queue = [{ r: emitter.r, c: emitter.c, dr: 0, dc: 1, band: 'W', depth: 0 }];
+
+      while (queue.length > 0) {
+        const ray = queue.shift();
+        if (ray.depth > 20) continue;
+
+        const nr = ray.r + ray.dr;
+        const nc = ray.c + ray.dc;
+        if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS) continue;
+
+        segments.push({
+          x1: (ray.c + 0.5) * cellW,
+          y1: (ray.r + 0.5) * cellH,
+          x2: (nc + 0.5) * cellW,
+          y2: (nr + 0.5) * cellH,
+          color: bandColor(ray.band)
+        });
+
+        const rxHit = receivers.find((rx) => rx.r === nr && rx.c === nc);
+        if (rxHit) {
+          if (ray.band === rxHit.band || ray.band === 'W') rxHit.lit = true;
+          continue;
+        }
+
+        const comp = grid[nr][nc];
+        if (!comp || comp === 'lens') {
+          queue.push({ r: nr, c: nc, dr: ray.dr, dc: ray.dc, band: ray.band, depth: ray.depth + 1 });
+        } else if (comp === 'mirror_pos') {
+          queue.push({ r: nr, c: nc, dr: ray.dc, dc: ray.dr, band: ray.band, depth: ray.depth + 1 });
+        } else if (comp === 'mirror_neg') {
+          queue.push({ r: nr, c: nc, dr: -ray.dc, dc: -ray.dr, band: ray.band, depth: ray.depth + 1 });
+        } else if (comp === 'prism') {
+          if (ray.band === 'W') {
+            queue.push({ r: nr, c: nc, dr: -1, dc: 0, band: 'R', depth: ray.depth + 1 });
+            queue.push({ r: nr, c: nc, dr: 0,  dc: 1, band: 'G', depth: ray.depth + 1 });
+            queue.push({ r: nr, c: nc, dr: 1,  dc: 0, band: 'B', depth: ray.depth + 1 });
+          } else {
+            queue.push({ r: nr, c: nc, dr: ray.dr, dc: ray.dc, band: ray.band, depth: ray.depth + 1 });
+          }
+        } else if (comp.startsWith('filter_')) {
+          const allow = comp.split('_')[1].toUpperCase();
+          if (ray.band === allow || ray.band === 'W') {
+            queue.push({ r: nr, c: nc, dr: ray.dr, dc: ray.dc, band: allow, depth: ray.depth + 1 });
+          }
+        }
+      }
+      return segments;
+    }
+
+    function draw() {
+      const W = canvas.width;
+      const H = canvas.height;
+      const cellW = W / COLS;
+      const cellH = H / ROWS;
+
+      ctx.clearRect(0, 0, W, H);
+
+      // Grid lines
+      ctx.strokeStyle = '#131e2b';
+      ctx.lineWidth = 1;
+      for (let c = 1; c < COLS; c++) {
+        ctx.beginPath(); ctx.moveTo(c * cellW, 0); ctx.lineTo(c * cellW, H); ctx.stroke();
+      }
+      for (let r = 1; r < ROWS; r++) {
+        ctx.beginPath(); ctx.moveTo(0, r * cellH); ctx.lineTo(W, r * cellH); ctx.stroke();
+      }
+
+      // Trace and draw rays
+      const segments = traceRays(cellW, cellH);
+      segments.forEach((s) => {
+        ctx.strokeStyle = s.color;
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.moveTo(s.x1, s.y1);
+        ctx.lineTo(s.x2, s.y2);
+        ctx.stroke();
+      });
+
+      // Draw Emitter
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(emitter.c * cellW + 14, emitter.r * cellH + cellH * 0.25, cellW - 28, cellH * 0.5);
+
+      // Draw Receivers
+      receivers.forEach((rx) => {
+        const cx = (rx.c + 0.5) * cellW;
+        const cy = (rx.r + 0.5) * cellH;
+        ctx.fillStyle = rx.lit ? rx.color : '#131d29';
+        ctx.strokeStyle = rx.color;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 18, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      });
+
+      // Draw Components
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const comp = grid[r][c];
+          if (!comp) continue;
+          const cx = (c + 0.5) * cellW;
+          const cy = (r + 0.5) * cellH;
+
+          ctx.save();
+          ctx.translate(cx, cy);
+          if (comp === 'mirror_pos' || comp === 'mirror_neg') {
+            ctx.rotate(comp === 'mirror_pos' ? Math.PI / 4 : -Math.PI / 4);
+            ctx.fillStyle = '#cbd5e1';
+            ctx.fillRect(-20, -3, 40, 6);
+          } else if (comp === 'prism') {
+            ctx.fillStyle = 'rgba(126, 232, 250, 0.25)';
+            ctx.strokeStyle = '#7ee8fa';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(0, -20); ctx.lineTo(20, 16); ctx.lineTo(-20, 16); ctx.closePath();
+            ctx.fill(); ctx.stroke();
+          } else if (comp === 'lens') {
+            ctx.strokeStyle = '#7ee8fa';
+            ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.ellipse(0, 0, 7, 22, 0, 0, Math.PI * 2); ctx.stroke();
+          } else if (comp.startsWith('filter_')) {
+            const col = bandColor(comp.split('_')[1].toUpperCase());
+            ctx.fillStyle = col;
+            ctx.fillRect(-5, -20, 10, 40);
+          }
+          ctx.restore();
+        }
+      }
+
+      statusBar.innerHTML = receivers
+        .map((rx) => `<div class="rx-badge ${rx.lit ? 'lit' : ''}">
+          <span style="color:${rx.color}">${rx.name}</span>
+          <span>${rx.lit ? 'ACTIVE' : 'UNPOWERED'}</span>
+        </div>`)
+        .join('');
+    }
+
+    loadPreset();
+    resize();
+  </script>
+</body>
+</html>
