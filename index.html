@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Galleon Spectroscope — The Complete Spectral Mystery</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: radial-gradient(circle at 50% 15%, #0a2236, #020810);
+      color: #e2ecf5;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 28px 20px;
+    }
+    header {
+      text-align: center;
+      max-width: 760px;
+      margin-bottom: 28px;
+    }
+    h1 {
+      font-size: 2rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #ffd166;
+      text-shadow: 0 0 18px rgba(255, 209, 102, 0.4);
+    }
+    p.subtitle {
+      font-size: 0.95rem;
+      color: #9ab3c7;
+      margin-top: 8px;
+      line-height: 1.5;
+    }
+    .section-title {
+      width: 100%;
+      max-width: 1040px;
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: #7ee8fa;
+      margin: 18px 0 10px;
+      border-bottom: 1px solid #1e3a4c;
+      padding-bottom: 6px;
+    }
+    .grid {
+      width: 100%;
+      max-width: 1040px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 14px;
+    }
+    a.card {
+      text-decoration: none;
+      background: linear-gradient(180deg, #0e1a26, #081018);
+      border: 2px solid #243b4f;
+      border-radius: 12px;
+      padding: 16px;
+      color: inherit;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+    a.card:hover {
+      transform: translateY(-3px);
+      border-color: #ffd166;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+    }
+    .card-tag {
+      font-family: monospace;
+      font-size: 0.75rem;
+      color: #ffd166;
+      text-transform: uppercase;
+    }
+    .card-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: #e2ecf5;
+    }
+    .card-desc {
+      font-size: 0.82rem;
+      color: #8aa0b8;
+      line-height: 1.4;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Galleon Spectroscope</h1>
+    <p class="subtitle">
+      A five-level underwater physics adventure. Calibrate brass optics, disperse starlight through flint-glass prisms,
+      identify elemental absorption fingerprints, and unlock the sunken galleon's forgotten vaults.
+    </p>
+  </header>
+
+  <div class="section-title">Five-Level Campaign</div>
+  <div class="grid">
+    <a class="card" href="phase11_level1_captains_study.html">
+      <span class="card-tag">Level 01</span>
+      <span class="card-title">The Captain's Study</span>
+      <span class="card-desc">Introductory lab with one prism, a stationary mirror, and the Sodium (589 nm) Ember Lock.</span>
+    </a>
+    <a class="card" href="phase12_level2_cannon_gallery.html">
+      <span class="card-tag">Level 02</span>
+      <span class="card-title">The Cannon Gallery</span>
+      <span class="card-desc">Shift heavy cannon ballast and rotate 45° mirrors to route beams to dual receivers.</span>
+    </a>
+    <a class="card" href="phase13_level3_flooded_observatory.html">
+      <span class="card-tag">Level 03</span>
+      <span class="card-title">The Flooded Observatory</span>
+      <span class="card-desc">Tune two prisms and filtered light sources through water-distorted pathways.</span>
+    </a>
+    <a class="card" href="phase14_level4_powder_magazine.html">
+      <span class="card-tag">Level 04</span>
+      <span class="card-title">The Powder Magazine</span>
+      <span class="card-desc">Evade sweeping cannon blasts that obstruct optics and charge the Magazine Lock.</span>
+    </a>
+    <a class="card" href="phase15_level5_admirals_vault.html">
+      <span class="card-tag">Level 05 — Finale</span>
+      <span class="card-title">The Admiral's Vault</span>
+      <span class="card-desc">Synchronize mirror pairs, dodge erratic cannons, and unlock all three elemental seals.</span>
+    </a>
+  </div>
+
+  <div class="section-title">Optical Instruments &amp; Expedition Tools</div>
+  <div class="grid">
+    <a class="card" href="phase01_underwater_pirate_ship.html">
+      <span class="card-tag">Overview</span>
+      <span class="card-title">The Sunken Galleon</span>
+      <span class="card-desc">Interactive cross-section of the flooded cabins, labs, treasures, and elemental vaults.</span>
+    </a>
+    <a class="card" href="phase02_explorer_spectroscope.html">
+      <span class="card-tag">Instrument</span>
+      <span class="card-title">Explorer's Brass Spectroscope</span>
+      <span class="card-desc">Calibrate rotating mirrors, collimator lenses, slit width, and dispersion prisms.</span>
+    </a>
+    <a class="card" href="phase20_spectral_workbench.html">
+      <span class="card-tag">Analysis</span>
+      <span class="card-title">Interactive Spectral Workbench</span>
+      <span class="card-desc">Enlarged absorption signatures, wavelength/energy readouts, and optical controls.</span>
+    </a>
+    <a class="card" href="phase18_specimen_archive.html">
+      <span class="card-tag">Journal</span>
+      <span class="card-title">Scientific Specimen Archive</span>
+      <span class="card-desc">Illustrated laboratory journal of discovered elements, diagrams, and field notes.</span>
+    </a>
+    <a class="card" href="phase23_five_chapter_progression.html">
+      <span class="card-tag">Campaign</span>
+      <span class="card-title">Five-Chapter Progression</span>
+      <span class="card-desc">Persistent tracker for unlocked labs, elements, documents, and achievements.</span>
+    </a>
+    <a class="card" href="phase22_discovery_rewards.html">
+      <span class="card-tag">Finale</span>
+      <span class="card-title">Underwater Discovery Rewards</span>
+      <span class="card-desc">Cinematic completion sequence revealing hidden treasures and illuminated runes.</span>
+    </a>
+    <a class="card" href="phase24_validation_suite.html">
+      <span class="card-tag">QA</span>
+      <span class="card-title">Optical Validation Suite</span>
+      <span class="card-desc">Automated verification of dispersion math, reflections, collisions, and resets.</span>
+    </a>
+  </div>
+</body>
+</html>
