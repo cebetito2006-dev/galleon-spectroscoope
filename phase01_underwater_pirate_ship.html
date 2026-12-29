@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Phase 01 — Sunken Pirate Galleon</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #020b14;
+      color: #d8f0ff;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+    header {
+      position: absolute;
+      top: 16px;
+      left: 20px;
+      z-index: 10;
+      pointer-events: none;
+    }
+    h1 {
+      font-size: 1.25rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #7ee8fa;
+      text-shadow: 0 0 12px rgba(126, 232, 250, 0.5);
+    }
+    p.subtitle {
+      font-size: 0.85rem;
+      color: #8ab4c8;
+      margin-top: 4px;
+    }
+    #tooltip {
+      position: absolute;
+      bottom: 20px;
+      left: 20px;
+      max-width: 340px;
+      background: rgba(4, 18, 32, 0.85);
+      border: 1px solid rgba(126, 232, 250, 0.35);
+      border-radius: 10px;
+      padding: 12px 16px;
+      backdrop-filter: blur(8px);
+      z-index: 10;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    #tooltip h2 {
+      font-size: 1rem;
+      color: #ffd166;
+      margin-bottom: 4px;
+    }
+    #tooltip p {
+      font-size: 0.85rem;
+      line-height: 1.4;
+      color: #cfe8f5;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Phase 01: The Sunken Galleon</h1>
+    <p class="subtitle">Hover over the ship's zones to inspect the wreckage</p>
+  </header>
+
+  <div id="tooltip">
+    <h2 id="tt-title">Mysterious Underwater Pirate Ship</h2>
+    <p id="tt-desc">Explore the broken wooden decks, flooded cabins, submerged treasures, ancient laboratories, and forgotten elemental vaults.</p>
+  </div>
+
+  <canvas id="scene"></canvas>
+
+  <script>
+    const canvas = document.getElementById('scene');
+    const ctx = canvas.getContext('2d');
+    const ttTitle = document.getElementById('tt-title');
+    const ttDesc = document.getElementById('tt-desc');
+
+    let W, H, t = 0;
+    let mouse = { x: -1000, y: -1000 };
+
+    function resize() {
+      W = canvas.width = window.innerWidth;
+      H = canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    canvas.addEventListener('mousemove', (e) => {
+      mouse.x = e.clientX;
+      mouse.y = e.clientY;
+    });
+
+    // Ambient particles (bubbles & bioluminescence)
+    const bubbles = Array.from({ length: 55 }, () => ({
+      x: Math.random(),
+      y: Math.random(),
+      r: 1.5 + Math.random() * 4,
+      speed: 0.0004 + Math.random() * 0.001,
+      wobble: Math.random() * Math.PI * 2
+    }));
+
+    const spores = Array.from({ length: 70 }, () => ({
+      x: Math.random(),
+      y: Math.random(),
+      r: 1 + Math.random() * 2.2,
+      phase: Math.random() * Math.PI * 2,
+      color: Math.random() > 0.5 ? '#5ef2d6' : '#7ee8fa'
+    }));
+
+    // Interactive zones (normalized relative to ship center)
+    const zones = [
+      {
+        id: 'decks',
+        title: 'Broken Wooden Decks',
+        desc: 'Splintered oak planks, snapped masts, and barnacle-encrusted railings torn apart by the abyssal current.',
+        rx: -0.05, ry: -0.14, rw: 0.52, rh: 0.11
+      },
+      {
+        id: 'cabins',
+        title: 'Flooded Cabins',
+        desc: 'The captain’s quarters—waterlogged furniture, shattered portholes, and an eerie lantern still swaying in the dark.',
+        rx: 0.22, ry: -0.02, rw: 0.18, rh: 0.14
+      },
+      {
+        id: 'treasures',
+        title: 'Submerged Treasures',
+        desc: 'Overflowing chests of doubloons, sapphires, and gilded chalices spilled across the lower cargo hold.',
+        rx: -0.22, ry: 0.03, rw: 0.20, rh: 0.13
+      },
+      {
+        id: 'labs',
+        title: 'Ancient Laboratories',
+        desc: 'Alchemical glassware, glowing arcane vials, brass astrolabes, and forgotten charts preserved in the hull.',
+        rx: 0.01, ry: 0.02, rw: 0.19, rh: 0.14
+      },
+      {
+        id: 'vaults',
+        title: 'Forgotten Elemental Vaults',
+        desc: 'Sealed runic chambers at the keel, humming with dormant Fire, Water, Wind, and Earth sigils.',
+        rx: -0.04, ry: 0.17, rw: 0.42, rh: 0.11
+      }
+    ];
+
+    function drawBackground() {
+      const grad = ctx.createLinearGradient(0, 0, 0, H);
+      grad.addColorStop(0, '#042a42');
+      grad.addColorStop(0.45, '#031729');
+      grad.addColorStop(1, '#010811');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+
+      // Volumetric light rays
+      ctx.save();
+      for (let i = 0; i < 6; i++) {
+        const x = W * (0.15 + i * 0.15) + Math.sin(t * 0.4 + i) * 30;
+        const rayGrad = ctx.createLinearGradient(x, 0, x + 120, H * 0.85);
+        rayGrad.addColorStop(0, 'rgba(126, 232, 250, 0.12)');
+        rayGrad.addColorStop(1, 'rgba(126, 232, 250, 0)');
+        ctx.fillStyle = rayGrad;
+        ctx.beginPath();
+        ctx.moveTo(x - 40, 0);
+        ctx.lineTo(x + 60, 0);
+        ctx.lineTo(x + 220, H * 0.9);
+        ctx.lineTo(x - 10, H * 0.9);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function drawSeabed() {
+      ctx.fillStyle = '#04101c';
+      ctx.beginPath();
+      ctx.moveTo(0, H * 0.82);
+      for (let x = 0; x <= W; x += 40) {
+        const y = H * 0.82 + Math.sin(x * 0.008) * 18 + Math.cos(x * 0.02) * 8;
+        ctx.lineTo(x, y);
+      }
+      ctx.lineTo(W, H);
+      ctx.lineTo(0, H);
+      ctx.closePath();
+      ctx.fill();
+
+      // Swaying kelp
+      for (let i = 0; i < 18; i++) {
+        const kx = (W / 17) * i + 20;
+        const ky = H * 0.85;
+        const kh = 70 + (i % 4) * 35;
+        ctx.strokeStyle = i % 2 === 0 ? '#0c3b3e' : '#0f4c45';
+        ctx.lineWidth = 6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(kx, ky);
+        const sway = Math.sin(t * 1.4 + i) * 18;
+        ctx.quadraticCurveTo(kx + sway * 0.5, ky - kh * 0.5, kx + sway, ky - kh);
+        ctx.stroke();
+      }
+    }
+
+    function drawShip(cx, cy, scale) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(-0.07); // Slight list on the seabed
+      ctx.scale(scale, scale);
+
+      // --- Masts & Tattered Sails ---
+      ctx.strokeStyle = '#2d1e17';
+      ctx.lineWidth = 14;
+      // Main mast (snapped)
+      ctx.beginPath();
+      ctx.moveTo(-20, -90);
+      ctx.lineTo(-25, -260);
+      ctx.lineTo(15, -310);
+      ctx.stroke();
+
+      // Fore mast
+      ctx.lineWidth = 11;
+      ctx.beginPath();
+      ctx.moveTo(-190, -80);
+      ctx.lineTo(-205, -220);
+      ctx.stroke();
+
+      // Tattered sail
+      ctx.fillStyle = 'rgba(130, 165, 180, 0.18)';
+      ctx.beginPath();
+      ctx.moveTo(-25, -250);
+      ctx.quadraticCurveTo(60, -210 + Math.sin(t * 1.5) * 8, 40, -140);
+      ctx.lineTo(-20, -160);
+      ctx.closePath();
+      ctx.fill();
+
+      // --- Hull Outer Silhouette ---
+      const hullGrad = ctx.createLinearGradient(0, -110, 0, 180);
+      hullGrad.addColorStop(0, '#3b261d');
+      hullGrad.addColorStop(0.5, '#261712');
+      hullGrad.addColorStop(1, '#120b09');
+      ctx.fillStyle = hullGrad;
+      ctx.strokeStyle = '#4e3429';
+      ctx.lineWidth = 5;
+
+      ctx.beginPath();
+      ctx.moveTo(-320, -95); // Bow
+      ctx.quadraticCurveTo(-290, 140, -140, 175);
+      ctx.lineTo(190, 175);
+      ctx.quadraticCurveTo(295, 140, 310, -115); // Stern
+      ctx.lineTo(180, -115);
+      ctx.lineTo(160, -85);
+      ctx.lineTo(-240, -85);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // --- Broken Wooden Decks ---
+      ctx.strokeStyle = '#5c3d2e';
+      ctx.lineWidth = 7;
+      // Upper deck with gaps
+      ctx.beginPath();
+      ctx.moveTo(-260, -85);
+      ctx.lineTo(-90, -85);
+      ctx.moveTo(-30, -85);
+      ctx.lineTo(165, -85);
+      ctx.stroke();
+
+      // Middle deck
+      ctx.beginPath();
+      ctx.moveTo(-250, -5);
+      ctx.lineTo(250, -5);
+      ctx.stroke();
+
+      // Lower deck
+      ctx.beginPath();
+      ctx.moveTo(-210, 85);
+      ctx.lineTo(210, 85);
+      ctx.stroke();
+
+      // --- Flooded Cabins (Stern, right side) ---
+      ctx.fillStyle = 'rgba(10, 35, 55, 0.7)';
+      ctx.fillRect(110, -78, 130, 68);
+      // Portholes
+      for (let i = 0; i < 3; i++) {
+        ctx.beginPath();
+        ctx.arc(140 + i * 38, -45, 10, 0, Math.PI * 2);
+        ctx.fillStyle = '#0e4a66';
+        ctx.fill();
+        ctx.strokeStyle = '#8d6e63';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+      }
+      // Glowing lantern in cabin
+      const lx = 175 + Math.sin(t * 2) * 4;
+      const ly = -55;
+      const lGlow = ctx.createRadialGradient(lx, ly, 2, lx, ly, 36);
+      lGlow.addColorStop(0, 'rgba(255, 209, 102, 0.85)');
+      lGlow.addColorStop(1, 'rgba(255, 209, 102, 0)');
+      ctx.fillStyle = lGlow;
+      ctx.beginPath();
+      ctx.arc(lx, ly, 36, 0, Math.PI * 2);
+      ctx.fill();
+
+      // --- Submerged Treasures (Left-center hold) ---
+      ctx.fillStyle = '#142b3d';
+      ctx.fillRect(-200, 0, 145, 80);
+      // Treasure chest
+      ctx.fillStyle = '#6d4c41';
+      ctx.fillRect(-175, 42, 48, 34);
+      ctx.fillStyle = '#ffd166';
+      // Gold coins & gems
+      for (let i = 0; i < 16; i++) {
+        ctx.beginPath();
+        ctx.arc(-185 + i * 8, 74 - (i % 3) * 5, 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Treasure shimmer
+      const tGlow = ctx.createRadialGradient(-145, 60, 4, -145, 60, 55);
+      tGlow.addColorStop(0, 'rgba(255, 209, 102, 0.45)');
+      tGlow.addColorStop(1, 'rgba(255, 209, 102, 0)');
+      ctx.fillStyle = tGlow;
+      ctx.beginPath();
+      ctx.arc(-145, 60, 55, 0, Math.PI * 2);
+      ctx.fill();
+
+      // --- Ancient Laboratories (Center hold) ---
+      ctx.fillStyle = '#0d2233';
+      ctx.fillRect(-35, 0, 130, 80);
+      // Alchemical table
+      ctx.fillStyle = '#4e3429';
+      ctx.fillRect(-20, 48, 100, 8);
+      // Glowing potion flasks
+      const flaskColors = ['#5ef2d6', '#a78bfa', '#38bdf8'];
+      flaskColors.forEach((col, idx) => {
+        const fx = -5 + idx * 32;
+        const fy = 36;
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.arc(fx, fy, 8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillRect(fx - 2.5, fy - 15, 5, 10);
+      });
+
+      // --- Forgotten Elemental Vaults (Keel) ---
+      ctx.fillStyle = '#091521';
+      ctx.fillRect(-150, 92, 300, 72);
+      const elements = [
+        { x: -100, color: '#ff6b6b', label: '🔥' },
+        { x: -33,  color: '#4cc9f0', label: '💧' },
+        { x: 33,   color: '#b8f2e6', label: '💨' },
+        { x: 100,  color: '#80ed99', label: '🪨' }
+      ];
+      elements.forEach((el, idx) => {
+        // Vault arch
+        ctx.strokeStyle = '#334e68';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(el.x - 24, 100, 48, 56);
+
+        // Pulsing elemental sigil
+        const pulse = 0.55 + 0.45 * Math.sin(t * 2.2 + idx * 1.4);
+        const eGlow = ctx.createRadialGradient(el.x, 128, 2, el.x, 128, 26);
+        eGlow.addColorStop(0, el.color);
+        eGlow.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.globalAlpha = pulse;
+        ctx.fillStyle = eGlow;
+        ctx.beginPath();
+        ctx.arc(el.x, 128, 26, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+
+        // Iron bars
+        ctx.strokeStyle = 'rgba(140, 170, 190, 0.45)';
+        ctx.lineWidth = 2;
+        for (let b = -14; b <= 14; b += 14) {
+          ctx.beginPath();
+          ctx.moveTo(el.x + b, 100);
+          ctx.lineTo(el.x + b, 156);
+          ctx.stroke();
+        }
+      });
+
+      ctx.restore();
+    }
+
+    function drawParticles() {
+      // Bubbles
+      ctx.strokeStyle = 'rgba(180, 240, 255, 0.45)';
+      ctx.lineWidth = 1.2;
+      bubbles.forEach((b) => {
+        b.y -= b.speed;
+        if (b.y < -0.05) b.y = 1.05;
+        const bx = b.x * W + Math.sin(t * 2 + b.wobble) * 10;
+        const by = b.y * H;
+        ctx.beginPath();
+        ctx.arc(bx, by, b.r, 0, Math.PI * 2);
+        ctx.stroke();
+      });
+
+      // Bioluminescent spores
+      spores.forEach((s) => {
+        const alpha = 0.25 + 0.55 * Math.sin(t * 1.8 + s.phase);
+        ctx.fillStyle = s.color;
+        ctx.globalAlpha = Math.max(0, alpha);
+        ctx.beginPath();
+        ctx.arc(s.x * W, s.y * H, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+    }
+
+    function checkHover(cx, cy, scale) {
+      let active = null;
+      const shipW = 640 * scale;
+      const shipH = 420 * scale;
+
+      for (const z of zones) {
+        const zx = cx + z.rx * shipW;
+        const zy = cy + z.ry * shipH;
+        const zw = z.rw * shipW;
+        const zh = z.rh * shipH;
+        if (
+          mouse.x >= zx - zw / 2 &&
+          mouse.x <= zx + zw / 2 &&
+          mouse.y >= zy - zh / 2 &&
+          mouse.y <= zy + zh / 2
+        ) {
+          active = z;
+          ctx.save();
+          ctx.strokeStyle = 'rgba(126, 232, 250, 0.75)';
+          ctx.setLineDash([6, 4]);
+          ctx.lineWidth = 2;
+          ctx.strokeRect(zx - zw / 2, zy - zh / 2, zw, zh);
+          ctx.restore();
+          break;
+        }
+      }
+
+      if (active) {
+        ttTitle.textContent = active.title;
+        ttDesc.textContent = active.desc;
+      } else {
+        ttTitle.textContent = 'Mysterious Underwater Pirate Ship';
+        ttDesc.textContent = 'Hover over the broken decks, flooded cabins, treasure hold, ancient lab, or elemental vaults.';
+      }
+    }
+
+    function animate() {
+      t += 0.016;
+      drawBackground();
+      drawSeabed();
+
+      const cx = W * 0.5;
+      const cy = H * 0.54;
+      const scale = Math.min(W / 820, H / 620, 1.35);
+
+      drawShip(cx, cy, scale);
+      drawParticles();
+      checkHover(cx, cy, scale);
+
+      requestAnimationFrame(animate);
+    }
+
+    animate();
+  </script>
+</body>
+</html>
