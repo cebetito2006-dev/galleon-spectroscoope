@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Phase 23 — Five-Chapter Progression</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #050910;
+      color: #e2ecf5;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+    }
+    header {
+      text-align: center;
+      margin-bottom: 16px;
+    }
+    h1 {
+      font-size: 1.35rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #7ee8fa;
+    }
+    p.subtitle {
+      font-size: 0.88rem;
+      color: #8aa0b8;
+      margin-top: 4px;
+    }
+    .prog-wrap {
+      width: 100%;
+      max-width: 1040px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .summary-bar {
+      background: #0d141e;
+      border: 2px solid #24364a;
+      border-radius: 12px;
+      padding: 14px 18px;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 0.88rem;
+    }
+    .summary-bar span strong { color: #ffd166; }
+    .chapters-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 12px;
+    }
+    .chap-card {
+      background: #0e1622;
+      border: 2px solid #24364a;
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .chap-card.done { border-color: #4ade80; }
+    .chap-card.locked { opacity: 0.45; }
+    .chap-title { font-weight: 700; font-size: 0.95rem; color: #7ee8fa; }
+    .chap-meta { font-size: 0.78rem; color: #9bb3c9; line-height: 1.4; }
+    button {
+      margin-top: auto;
+      padding: 7px 10px;
+      background: #1c364d;
+      color: #7ee8fa;
+      border: 1px solid #7ee8fa;
+      border-radius: 6px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+    .ach-panel {
+      background: #0d141e;
+      border: 1px solid #24364a;
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .ach-panel h2 {
+      font-size: 0.9rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #ffd166;
+      margin-bottom: 10px;
+    }
+    .ach-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .ach-badge {
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 0.78rem;
+      background: #131d29;
+      border: 1px solid #2b4057;
+      color: #64748b;
+    }
+    .ach-badge.earned {
+      background: #122b22;
+      border-color: #4ade80;
+      color: #4ade80;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Phase 23: Five-Chapter Progression</h1>
+    <p class="subtitle">Persistent expedition tracker for laboratories, elements, documents, stage results, and achievements</p>
+  </header>
+
+  <div class="prog-wrap">
+    <div class="summary-bar" id="summary-bar"></div>
+    <div class="chapters-grid" id="chapters-grid"></div>
+    <div class="ach-panel">
+      <h2>Persistent Expedition Achievements</h2>
+      <div class="ach-list" id="ach-list"></div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'galleon_spectroscope_prog_v1';
+
+    const defaultData = {
+      unlockedUpTo: 1,
+      chapters: [
+        { id: 1, name: "Ch. 1: Captain's Study",    element: 'Sodium (Na)',     doc: "Captain's Log",    done: false, rank: '-', score: 0, ach: 'First Light' },
+        { id: 2, name: 'Ch. 2: Cannon Gallery',     element: 'Mercury (Hg)',    doc: "Gunner's Manifest", done: false, rank: '-', score: 0, ach: 'Ballast Master' },
+        { id: 3, name: 'Ch. 3: Flooded Observatory',element: 'Hydrogen (H)',    doc: 'Star Chart',       done: false, rank: '-', score: 0, ach: 'Astrolabe Tuned' },
+        { id: 4, name: 'Ch. 4: Powder Magazine',    element: 'Sulfur (S)',      doc: 'Powder Ledger',    done: false, rank: '-', score: 0, ach: 'Steady Under Fire' },
+        { id: 5, name: "Ch. 5: Admiral's Vault",    element: 'Abyssal Crystal', doc: "Admiral's Seal",   done: false, rank: '-', score: 0, ach: 'Grand Spectroscopist' }
+      ]
+    };
+
+    let state = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null') || structuredClone(defaultData);
+
+    function save() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function render() {
+      const doneCount = state.chapters.filter((c) => c.done).length;
+      const totalScore = state.chapters.reduce((s, c) => s + c.score, 0);
+
+      document.getElementById('summary-bar').innerHTML = `
+        <span>Labs Unlocked: <strong>${state.unlockedUpTo} / 5</strong></span>
+        <span>Elements Discovered: <strong>${doneCount} / 5</strong></span>
+        <span>Documents Collected: <strong>${doneCount} / 5</strong></span>
+        <span>Total Score: <strong>${totalScore.toLocaleString()}</strong></span>
+        <button id="reset-prog" style="margin-top:0;padding:4px 10px;">Reset Save</button>
+      `;
+
+      document.getElementById('reset-prog').addEventListener('click', () => {
+        state = structuredClone(defaultData);
+        save();
+        render();
+      });
+
+      const grid = document.getElementById('chapters-grid');
+      grid.innerHTML = '';
+      state.chapters.forEach((ch) => {
+        const isLocked = ch.id > state.unlockedUpTo;
+        const card = document.createElement('div');
+        card.className = `chap-card ${ch.done ? 'done' : ''} ${isLocked ? 'locked' : ''}`;
+        card.innerHTML = `
+          <div class="chap-title">${ch.name}</div>
+          <div class="chap-meta">
+            Element: ${ch.done ? ch.element : '???'}<br>
+            Document: ${ch.done ? ch.doc : 'Uncollected'}<br>
+            Result: Rank ${ch.rank} (${ch.score} pts)
+          </div>
+          <button ${isLocked ? 'disabled' : ''}>${ch.done ? 'Replay Chapter' : 'Complete Chapter'}</button>
+        `;
+        card.querySelector('button').addEventListener('click', () => {
+          ch.done = true;
+          ch.rank = ['S', 'A'][Math.floor(Math.random() * 2)];
+          ch.score = ch.rank === 'S' ? 2600 : 2100;
+          if (ch.id === state.unlockedUpTo && state.unlockedUpTo < 5) {
+            state.unlockedUpTo++;
+          }
+          save();
+          render();
+        });
+        grid.appendChild(card);
+      });
+
+      const achList = document.getElementById('ach-list');
+      achList.innerHTML = state.chapters
+        .map((ch) => `<div class="ach-badge ${ch.done ? 'earned' : ''}">${ch.done ? '★ ' : ''}${ch.ach}</div>`)
+        .join('');
+    }
+
+    render();
+  </script>
+</body>
+</html>
