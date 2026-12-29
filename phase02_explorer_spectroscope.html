@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Phase 02 — Explorer's Brass Spectroscope</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: radial-gradient(circle at 50% 30%, #141a22, #070a0e);
+      color: #f4e4c1;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+    }
+    header {
+      text-align: center;
+      margin-bottom: 16px;
+    }
+    h1 {
+      font-size: 1.4rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #e6b85c;
+      text-shadow: 0 2px 10px rgba(230, 184, 92, 0.35);
+    }
+    p.subtitle {
+      font-size: 0.88rem;
+      color: #9aa8b8;
+      margin-top: 4px;
+    }
+    .instrument-casing {
+      width: 100%;
+      max-width: 1020px;
+      background: linear-gradient(145deg, #2a2118, #1a140e);
+      border: 4px solid #b8893a;
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7), inset 0 0 24px rgba(184, 137, 58, 0.2);
+      display: grid;
+      grid-template-columns: 1fr 310px;
+      gap: 18px;
+    }
+    @media (max-width: 860px) {
+      .instrument-casing { grid-template-columns: 1fr; }
+    }
+    .viewport-wrap {
+      position: relative;
+      background: #06090d;
+      border: 3px solid #8c6525;
+      border-radius: 10px;
+      overflow: hidden;
+      min-height: 440px;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .controls-panel {
+      background: linear-gradient(180deg, #211912, #15100b);
+      border: 2px solid #7a5820;
+      border-radius: 10px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .wavelength-display {
+      background: #040b08;
+      border: 2px solid #5c4318;
+      border-radius: 8px;
+      padding: 12px;
+      text-align: center;
+      box-shadow: inset 0 0 12px rgba(0, 255, 170, 0.12);
+    }
+    .wl-label {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: #8ea69b;
+    }
+    .wl-value {
+      font-family: 'Consolas', 'Courier New', monospace;
+      font-size: 2rem;
+      font-weight: bold;
+      color: #5ef2d6;
+      text-shadow: 0 0 10px rgba(94, 242, 214, 0.5);
+      margin: 4px 0;
+    }
+    .wl-element {
+      font-size: 0.82rem;
+      color: #ffd166;
+      min-height: 1.2em;
+    }
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .control-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      color: #d9c398;
+    }
+    .control-header span.val {
+      font-family: monospace;
+      color: #e6b85c;
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      width: 100%;
+      height: 8px;
+      background: #33271a;
+      border-radius: 4px;
+      outline: none;
+      border: 1px solid #6b4e1e;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #ffe099, #b8862d);
+      border: 1px solid #4a3410;
+      cursor: pointer;
+    }
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      margin-top: auto;
+    }
+    button {
+      flex: 1;
+      padding: 9px 10px;
+      background: linear-gradient(180deg, #c9973e, #8f6520);
+      color: #140e07;
+      font-weight: 700;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      border: 1px solid #e6b85c;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    button:hover {
+      filter: brightness(1.1);
+    }
+    button.secondary {
+      background: #261d14;
+      color: #e6b85c;
+      border-color: #7a5820;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Phase 02: Explorer's Brass Spectroscope</h1>
+    <p class="subtitle">Calibrate the rotating mirror, slit, and dispersion prism to isolate underwater elemental wavelengths</p>
+  </header>
+
+  <div class="instrument-casing">
+    <div class="viewport-wrap">
+      <canvas id="optics"></canvas>
+    </div>
+
+    <div class="controls-panel">
+      <div class="wavelength-display">
+        <div class="wl-label">Target Wavelength</div>
+        <div class="wl-value" id="wl-readout">532.0 nm</div>
+        <div class="wl-element" id="wl-signature">Elemental Vault: Earth / Crystal</div>
+      </div>
+
+      <div class="control-group">
+        <div class="control-header">
+          <span>Rotating Mirror Angle</span>
+          <span class="val" id="mirror-val">0.0°</span>
+        </div>
+        <input type="range" id="mirror-ctrl" min="-25" max="25" step="0.5" value="0" />
+      </div>
+
+      <div class="control-group">
+        <div class="control-header">
+          <span>Adjustable Prism Rotation</span>
+          <span class="val" id="prism-val">0.0°</span>
+        </div>
+        <input type="range" id="prism-ctrl" min="-30" max="30" step="0.5" value="0" />
+      </div>
+
+      <div class="control-group">
+        <div class="control-header">
+          <span>Optical Lens Focus</span>
+          <span class="val" id="lens-val">50%</span>
+        </div>
+        <input type="range" id="lens-ctrl" min="0" max="100" step="1" value="50" />
+      </div>
+
+      <div class="control-group">
+        <div class="control-header">
+          <span>Mechanical Slit Width</span>
+          <span class="val" id="slit-val">4 px</span>
+        </div>
+        <input type="range" id="slit-ctrl" min="1" max="12" step="1" value="4" />
+      </div>
+
+      <div class="btn-row">
+        <button id="calibrate-btn">Auto-Calibrate</button>
+        <button id="reset-btn" class="secondary">Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('optics');
+    const ctx = canvas.getContext('2d');
+
+    const mirrorCtrl = document.getElementById('mirror-ctrl');
+    const prismCtrl = document.getElementById('prism-ctrl');
+    const lensCtrl = document.getElementById('lens-ctrl');
+    const slitCtrl = document.getElementById('slit-ctrl');
+
+    const mirrorVal = document.getElementById('mirror-val');
+    const prismVal = document.getElementById('prism-val');
+    const lensVal = document.getElementById('lens-val');
+    const slitVal = document.getElementById('slit-val');
+    const wlReadout = document.getElementById('wl-readout');
+    const wlSignature = document.getElementById('wl-signature');
+
+    function resize() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      canvas.width = rect.width;
+      canvas.height = rect.height;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    function wavelengthToColor(nm) {
+      if (nm < 440) return '#8b5cf6';
+      if (nm < 490) return '#38bdf8';
+      if (nm < 520) return '#2dd4bf';
+      if (nm < 565) return '#4ade80';
+      if (nm < 590) return '#facc15';
+      if (nm < 625) return '#fb923c';
+      return '#f87171';
+    }
+
+    function getSignature(nm) {
+      if (Math.abs(nm - 589) < 12) return 'Vault Match: Fire / Ember (589 nm)';
+      if (Math.abs(nm - 486) < 12) return 'Vault Match: Water / Tide (486 nm)';
+      if (Math.abs(nm - 501) < 10) return 'Vault Match: Wind / Tempest (501 nm)';
+      if (Math.abs(nm - 532) < 12) return 'Vault Match: Earth / Crystal (532 nm)';
+      return 'Scanning ambient deep-sea spectrum...';
+    }
+
+    function drawBrassTube(x, y, w, h) {
+      const grad = ctx.createLinearGradient(x, y, x, y + h);
+      grad.addColorStop(0, '#8c6525');
+      grad.addColorStop(0.3, '#e6b85c');
+      grad.addColorStop(0.7, '#b8862d');
+      grad.addColorStop(1, '#5c4114');
+      ctx.fillStyle = grad;
+      ctx.fillRect(x, y, w, h);
+      ctx.strokeStyle = '#3d2a0b';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x, y, w, h);
+    }
+
+    function drawLens(x, y, h, label) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(126, 232, 250, 0.25)';
+      ctx.strokeStyle = '#7ee8fa';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(x, y, 9, h / 2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#9aa8b8';
+      ctx.font = '11px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(label, x, y + h / 2 + 16);
+      ctx.restore();
+    }
+
+    function draw() {
+      const W = canvas.width;
+      const H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+
+      const mirrorDeg = parseFloat(mirrorCtrl.value);
+      const prismDeg = parseFloat(prismCtrl.value);
+      const lensPct = parseFloat(lensCtrl.value);
+      const slitPx = parseInt(slitCtrl.value, 10);
+
+      mirrorVal.textContent = `${mirrorDeg.toFixed(1)}°`;
+      prismVal.textContent = `${prismDeg.toFixed(1)}°`;
+      lensVal.textContent = `${lensPct}%`;
+      slitVal.textContent = `${slitPx} px`;
+
+      // Compute target wavelength (380 - 750 nm)
+      const nm = Math.max(380, Math.min(750, 532 + prismDeg * 5.2 + mirrorDeg * 1.8));
+      wlReadout.textContent = `${nm.toFixed(1)} nm`;
+      wlReadout.style.color = wavelengthToColor(nm);
+      wlSignature.textContent = getSignature(nm);
+
+      const cy = H * 0.5;
+
+      // Brass housing & collimator tube
+      drawBrassTube(40, cy - 36, 170, 72);
+      // Slit plate
+      ctx.fillStyle = '#111';
+      ctx.fillRect(55, cy - 30, 8, 60);
+      ctx.fillStyle = '#fff9db';
+      ctx.fillRect(55, cy - slitPx / 2, 8, slitPx);
+
+      // Rotating Mirror (left)
+      const mx = 115, my = cy;
+      ctx.save();
+      ctx.translate(mx, my);
+      ctx.rotate((mirrorDeg * Math.PI) / 180);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(-4, -26, 8, 52);
+      ctx.strokeStyle = '#e6b85c';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(-4, -26, 8, 52);
+      ctx.restore();
+
+      // Incoming beam
+      ctx.strokeStyle = 'rgba(255, 248, 220, 0.75)';
+      ctx.lineWidth = slitPx;
+      ctx.beginPath();
+      ctx.moveTo(15, cy);
+      ctx.lineTo(mx, my);
+      ctx.stroke();
+
+      // Collimator Lens
+      const lensX = 215 + (lensPct - 50) * 0.35;
+      drawLens(lensX, cy, 74, 'Collimator Lens');
+
+      // Beam from mirror to prism
+      const px = W * 0.48, py = cy;
+      const beamOffset = Math.tan((mirrorDeg * Math.PI) / 180) * 60;
+      ctx.strokeStyle = 'rgba(255, 248, 220, 0.65)';
+      ctx.lineWidth = Math.max(2, slitPx * 0.8);
+      ctx.beginPath();
+      ctx.moveTo(mx, my);
+      ctx.lineTo(px, py + beamOffset * 0.3);
+      ctx.stroke();
+
+      // Adjustable Dispersion Prism
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate((prismDeg * Math.PI) / 180);
+      ctx.fillStyle = 'rgba(126, 232, 250, 0.18)';
+      ctx.strokeStyle = '#7ee8fa';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(0, -52);
+      ctx.lineTo(48, 36);
+      ctx.lineTo(-48, 36);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      // Objective Lens
+      const objX = W * 0.68;
+      drawLens(objX, cy, 88, 'Objective Lens');
+
+      // Dispersed Spectrum Rays
+      const spectrum = [
+        { nm: 650, col: '#f87171', dy: -36 },
+        { nm: 590, col: '#facc15', dy: -18 },
+        { nm: 532, col: '#4ade80', dy: 0 },
+        { nm: 486, col: '#38bdf8', dy: 18 },
+        { nm: 420, col: '#8b5cf6', dy: 36 }
+      ];
+      const prismShift = prismDeg * 1.1;
+      const detX = W - 45;
+
+      spectrum.forEach((s) => {
+        ctx.strokeStyle = s.col;
+        ctx.lineWidth = 3;
+        ctx.globalAlpha = 0.8;
+        ctx.beginPath();
+        ctx.moveTo(px + 18, py);
+        ctx.lineTo(objX, py + s.dy * 0.55 + prismShift * 0.4);
+        ctx.lineTo(detX, py + s.dy + prismShift);
+        ctx.stroke();
+      });
+      ctx.globalAlpha = 1;
+
+      // Brass Eyepiece / Detector Scale
+      drawBrassTube(detX - 10, cy - 85, 22, 170);
+      ctx.fillStyle = '#9aa8b8';
+      ctx.font = '11px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Vernier Detector', detX - 24, cy - 95);
+
+      requestAnimationFrame(draw);
+    }
+
+    document.getElementById('calibrate-btn').addEventListener('click', () => {
+      mirrorCtrl.value = 0;
+      prismCtrl.value = 0;
+      lensCtrl.value = 50;
+      slitCtrl.value = 3;
+    });
+
+    document.getElementById('reset-btn').addEventListener('click', () => {
+      mirrorCtrl.value = -10;
+      prismCtrl.value = 11;
+      lensCtrl.value = 65;
+      slitCtrl.value = 5;
+    });
+
+    draw();
+  </script>
+</body>
+</html>
