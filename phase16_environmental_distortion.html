@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Phase 16 — Environmental Light Distortion</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #040a10;
+      color: #d8eefc;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+    }
+    header {
+      text-align: center;
+      margin-bottom: 14px;
+    }
+    h1 {
+      font-size: 1.35rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #5ef2d6;
+    }
+    p.subtitle {
+      font-size: 0.88rem;
+      color: #84a5b8;
+      margin-top: 4px;
+    }
+    .env-wrap {
+      width: 100%;
+      max-width: 1040px;
+      background: #0a141e;
+      border: 2px solid #1e3a4c;
+      border-radius: 14px;
+      padding: 18px;
+      display: grid;
+      grid-template-columns: 1fr 300px;
+      gap: 18px;
+    }
+    @media (max-width: 860px) {
+      .env-wrap { grid-template-columns: 1fr; }
+    }
+    .stage {
+      background: #03080d;
+      border: 1px solid #183042;
+      border-radius: 10px;
+      min-height: 420px;
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .controls {
+      background: #0d1924;
+      border: 1px solid #1e3a4c;
+      border-radius: 10px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .ctrl-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 0.82rem;
+    }
+    .ctrl-label {
+      display: flex;
+      justify-content: space-between;
+      color: #b4d2e4;
+    }
+    .ctrl-label span.val {
+      font-family: monospace;
+      color: #ffd166;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: #5ef2d6;
+      cursor: pointer;
+    }
+    .vis-box {
+      margin-top: auto;
+      padding: 12px;
+      background: #060e14;
+      border: 1px solid #1e3a4c;
+      border-radius: 8px;
+      text-align: center;
+    }
+    .vis-val {
+      font-family: monospace;
+      font-size: 1.6rem;
+      font-weight: bold;
+      color: #5ef2d6;
+      margin-top: 4px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Phase 16: Environmental Light Distortion</h1>
+    <p class="subtitle">Simulate underwater refraction, suspended silt, fluctuating caustics, and fouled optics</p>
+  </header>
+
+  <div class="env-wrap">
+    <div class="stage">
+      <canvas id="env-canvas"></canvas>
+    </div>
+
+    <div class="controls">
+      <div class="ctrl-group">
+        <div class="ctrl-label">
+          <span>Water Refraction Ripple</span>
+          <span class="val" id="ref-val">40%</span>
+        </div>
+        <input type="range" id="ref-ctrl" min="0" max="100" value="40" />
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-label">
+          <span>Suspended Particles (Silt)</span>
+          <span class="val" id="silt-val">50%</span>
+        </div>
+        <input type="range" id="silt-ctrl" min="0" max="100" value="50" />
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-label">
+          <span>Illumination Fluctuation</span>
+          <span class="val" id="flux-val">35%</span>
+        </div>
+        <input type="range" id="flux-ctrl" min="0" max="100" value="35" />
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-label">
+          <span>Optic Surface Fouling</span>
+          <span class="val" id="foul-val">25%</span>
+        </div>
+        <input type="range" id="foul-ctrl" min="0" max="80" value="25" />
+      </div>
+
+      <div class="vis-box">
+        <div style="font-size:0.75rem;text-transform:uppercase;letter-spacing:0.08em;color:#84a5b8;">Spectral Visibility</div>
+        <div class="vis-val" id="vis-val">68%</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('env-canvas');
+    const ctx = canvas.getContext('2d');
+
+    const refCtrl = document.getElementById('ref-ctrl');
+    const siltCtrl = document.getElementById('silt-ctrl');
+    const fluxCtrl = document.getElementById('flux-ctrl');
+    const foulCtrl = document.getElementById('foul-ctrl');
+
+    const refVal = document.getElementById('ref-val');
+    const siltVal = document.getElementById('silt-val');
+    const fluxVal = document.getElementById('flux-val');
+    const foulVal = document.getElementById('foul-val');
+    const visVal = document.getElementById('vis-val');
+
+    let t = 0;
+    const particles = Array.from({ length: 120 }, () => ({
+      x: Math.random(),
+      y: Math.random(),
+      r: 1 + Math.random() * 2.5,
+      vx: (Math.random() - 0.5) * 0.0008,
+      vy: -0.0003 - Math.random() * 0.0006
+    }));
+
+    function resize() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      canvas.width = rect.width;
+      canvas.height = rect.height;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    function draw() {
+      t += 0.025;
+      const W = canvas.width;
+      const H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+
+      const refPct = parseInt(refCtrl.value, 10);
+      const siltPct = parseInt(siltCtrl.value, 10);
+      const fluxPct = parseInt(fluxCtrl.value, 10);
+      const foulPct = parseInt(foulCtrl.value, 10);
+
+      refVal.textContent = `${refPct}%`;
+      siltVal.textContent = `${siltPct}%`;
+      fluxVal.textContent = `${fluxPct}%`;
+      foulVal.textContent = `${foulPct}%`;
+
+      // Fluctuating illumination
+      const fluxMod = 1 - (fluxPct / 100) * 0.45 * (0.5 + 0.5 * Math.sin(t * 2.3));
+      const foulMod = 1 - foulPct / 110;
+      const visibility = Math.max(10, Math.round(100 * fluxMod * foulMod * (1 - siltPct / 250)));
+      visVal.textContent = `${visibility}%`;
+
+      const cy = H * 0.5;
+      const px = W * 0.35;
+
+      // Incoming white beam
+      ctx.strokeStyle = `rgba(255, 255, 255, ${0.85 * fluxMod * foulMod})`;
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(30, cy);
+      ctx.lineTo(px, cy);
+      ctx.stroke();
+
+      // Dispersed spectral bands with underwater refraction ripple
+      const bands = [
+        { col: '#ef4444', dy: -65 },
+        { col: '#facc15', dy: -25 },
+        { col: '#4ade80', dy: 15 },
+        { col: '#38bdf8', dy: 55 },
+        { col: '#8b5cf6', dy: 90 }
+      ];
+
+      bands.forEach((b, idx) => {
+        ctx.strokeStyle = b.col;
+        ctx.globalAlpha = Math.max(0.15, 0.85 * fluxMod * foulMod);
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        const steps = 20;
+        for (let i = 0; i <= steps; i++) {
+          const u = i / steps;
+          const x = px + (W - 40 - px) * u;
+          const ripple = Math.sin(u * 12 + t * 3 + idx) * (refPct / 100) * 14 * u;
+          const y = cy + b.dy * u + ripple;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      });
+      ctx.globalAlpha = 1;
+
+      // Prism + Fouling overlay
+      ctx.save();
+      ctx.translate(px, cy);
+      ctx.fillStyle = 'rgba(126, 232, 250, 0.18)';
+      ctx.strokeStyle = '#7ee8fa';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(0, -38); ctx.lineTo(34, 28); ctx.lineTo(-34, 28); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+
+      if (foulPct > 0) {
+        ctx.fillStyle = `rgba(34, 68, 42, ${foulPct / 100})`;
+        ctx.beginPath(); ctx.arc(-8, 8, 12, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(10, 14, 9, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+
+      // Suspended particles
+      const activeCount = Math.round((siltPct / 100) * particles.length);
+      ctx.fillStyle = 'rgba(180, 220, 235, 0.45)';
+      for (let i = 0; i < activeCount; i++) {
+        const p = particles[i];
+        p.x = (p.x + p.vx + 1) % 1;
+        p.y = (p.y + p.vy + 1) % 1;
+        ctx.beginPath();
+        ctx.arc(p.x * W, p.y * H, p.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      requestAnimationFrame(draw);
+    }
+
+    draw();
+  </script>
+</body>
+</html>
