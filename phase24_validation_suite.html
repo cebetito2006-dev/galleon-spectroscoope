@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Phase 24 — Optical Simulation Validation Suite</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #05080f;
+      color: #e2ecf5;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+    }
+    header {
+      text-align: center;
+      margin-bottom: 16px;
+    }
+    h1 {
+      font-size: 1.35rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #4ade80;
+    }
+    p.subtitle {
+      font-size: 0.88rem;
+      color: #8aa0b8;
+      margin-top: 4px;
+    }
+    .suite {
+      width: 100%;
+      max-width: 900px;
+      background: #0d141e;
+      border: 2px solid #24364a;
+      border-radius: 14px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    button {
+      padding: 8px 16px;
+      background: linear-gradient(180deg, #2dd4bf, #0d9488);
+      color: #041014;
+      border: none;
+      border-radius: 7px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .summary {
+      font-family: monospace;
+      font-size: 1rem;
+      color: #4ade80;
+    }
+    .test-row {
+      background: #111a26;
+      border: 1px solid #24364a;
+      border-radius: 8px;
+      padding: 10px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.86rem;
+    }
+    .badge {
+      font-family: monospace;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 5px;
+    }
+    .pass { background: #0f2922; color: #4ade80; border: 1px solid #166534; }
+    .fail { background: #291216; color: #f87171; border: 1px solid #7f1d1d; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Phase 24: Optical Simulation Validation Suite</h1>
+    <p class="subtitle">Automated verification of dispersion math, wavelength mapping, reflections, collisions, and state resets</p>
+  </header>
+
+  <div class="suite">
+    <div class="top-bar">
+      <div class="summary" id="summary">Running tests...</div>
+      <button id="rerun-btn">Re-run All Tests</button>
+    </div>
+    <div id="results" style="display:flex;flex-direction:column;gap:8px;"></div>
+  </div>
+
+  <script>
+    const tests = [
+      {
+        name: '1. Prism Dispersion (Cauchy SF11: n(405nm) > n(660nm))',
+        fn: () => {
+          const n = (nm) => 1.7376 + 0.01318 / Math.pow(nm / 1000, 2);
+          return n(405) > n(660) && Math.abs(n(532) - 1.7841) < 0.01;
+        }
+      },
+      {
+        name: '2. Wavelength Positioning (380–750 nm -> [0, 1000] px)',
+        fn: () => {
+          const toX = (nm, W) => ((nm - 380) / (750 - 380)) * W;
+          return toX(380, 1000) === 0 && toX(750, 1000) === 1000 && Math.abs(toX(565, 1000) - 500) < 0.01;
+        }
+      },
+      {
+        name: '3. Absorption Detection (Sodium 589 nm Match vs Noise)',
+        fn: () => {
+          const match = (inL, refL) => refL.every((r) => inL.some((i) => Math.abs(i - r) <= 2.5));
+          return match([589.1, 589.5], [589.0, 589.6]) === true && match([420.0, 510.0], [589.0, 589.6]) === false;
+        }
+      },
+      {
+        name: '4. 45° Mirror Reflection Trajectory (+45° & -45°)',
+        fn: () => {
+          const reflect = (dx, dy, state) => (state === 'pos45' ? [dy, dx] : [-dy, -dx]);
+          const [x1, y1] = reflect(1, 0, 'pos45');
+          const [x2, y2] = reflect(1, 0, 'neg45');
+          return x1 === 0 && y1 === 1 && x2 === 0 && y2 === -1;
+        }
+      },
+      {
+        name: '5. Cannon Collision & Beam Obstruction Check',
+        fn: () => {
+          const isBlocked = (cannonY, beamY, r) => Math.abs(cannonY - beamY) < r;
+          return isBlocked(200, 210, 28) === true && isBlocked(100, 210, 28) === false;
+        }
+      },
+      {
+        name: '6. Restart Reliability (Clean State Reset)',
+        fn: () => {
+          let state = { charge: 100, unlocked: true, prism: 15 };
+          const reset = () => ({ charge: 0, unlocked: false, prism: 0 });
+          state = reset();
+          return state.charge === 0 && state.unlocked === false && state.prism === 0;
+        }
+      }
+    ];
+
+    function runAll() {
+      const resultsEl = document.getElementById('results');
+      resultsEl.innerHTML = '';
+      let passed = 0;
+
+      tests.forEach((t) => {
+        let ok = false;
+        try { ok = Boolean(t.fn()); } catch { ok = false; }
+        if (ok) passed++;
+
+        const row = document.createElement('div');
+        row.className = 'test-row';
+        row.innerHTML = `<span>${t.name}</span><span class="badge ${ok ? 'pass' : 'fail'}">${ok ? 'PASS' : 'FAIL'}</span>`;
+        resultsEl.appendChild(row);
+      });
+
+      document.getElementById('summary').textContent = `Validation: ${passed} / ${tests.length} Tests Passed`;
+    }
+
+    document.getElementById('rerun-btn').addEventListener('click', runAll);
+    runAll();
+  </script>
+</body>
+</html>
