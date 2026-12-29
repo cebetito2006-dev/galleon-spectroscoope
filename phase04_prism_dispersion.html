@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Phase 04 — Prism Dispersion Mathematics</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #060a10;
+      color: #e2ecf5;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+    }
+    header {
+      text-align: center;
+      margin-bottom: 16px;
+    }
+    h1 {
+      font-size: 1.35rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #7ee8fa;
+    }
+    p.subtitle {
+      font-size: 0.88rem;
+      color: #8aa0b8;
+      margin-top: 4px;
+    }
+    .container {
+      width: 100%;
+      max-width: 1060px;
+      background: #0d141e;
+      border: 2px solid #24364a;
+      border-radius: 14px;
+      padding: 18px;
+      display: grid;
+      grid-template-columns: 1fr 330px;
+      gap: 18px;
+    }
+    @media (max-width: 880px) {
+      .container { grid-template-columns: 1fr; }
+    }
+    .canvas-wrap {
+      background: #04070b;
+      border: 1px solid #1e2d3d;
+      border-radius: 10px;
+      min-height: 450px;
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .panel {
+      background: #111a26;
+      border: 1px solid #24364a;
+      border-radius: 10px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .ctrl-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .ctrl-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      color: #b8cadb;
+    }
+    .ctrl-label span.val {
+      font-family: monospace;
+      color: #ffd166;
+    }
+    select, input[type="range"] {
+      width: 100%;
+      cursor: pointer;
+    }
+    select {
+      background: #0a1017;
+      color: #e2ecf5;
+      border: 1px solid #2d4259;
+      border-radius: 6px;
+      padding: 6px 8px;
+      font-size: 0.84rem;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.78rem;
+      font-family: monospace;
+    }
+    th, td {
+      padding: 5px 6px;
+      text-align: right;
+      border-bottom: 1px solid #1e2d3d;
+    }
+    th:first-child, td:first-child { text-align: left; }
+    th { color: #8aa0b8; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Phase 04: Prism Dispersion Mathematics</h1>
+    <p class="subtitle">Cauchy's equation n(λ) = A + B/λ² coupled with Snell's Law ray tracing</p>
+  </header>
+
+  <div class="container">
+    <div class="canvas-wrap">
+      <canvas id="prism-canvas"></canvas>
+    </div>
+
+    <div class="sidebar">
+      <div class="panel">
+        <div class="ctrl-row">
+          <div class="ctrl-label"><span>Glass Material</span></div>
+          <select id="glass-select">
+            <option value="sf11">Flint Glass (SF11 — High Dispersion)</option>
+            <option value="bk7">Crown Glass (BK7 — Standard)</option>
+            <option value="silica">Fused Silica (Low Dispersion)</option>
+          </select>
+        </div>
+
+        <div class="ctrl-row">
+          <div class="ctrl-label">
+            <span>Incident Angle (θ₁)</span>
+            <span class="val" id="inc-val">48.0°</span>
+          </div>
+          <input type="range" id="inc-ctrl" min="20" max="75" step="0.5" value="48" />
+        </div>
+
+        <div class="ctrl-row">
+          <div class="ctrl-label">
+            <span>Prism Apex Angle (α)</span>
+            <span class="val" id="apex-val">60.0°</span>
+          </div>
+          <input type="range" id="apex-ctrl" min="40" max="75" step="1" value="60" />
+        </div>
+      </div>
+
+      <div class="panel">
+        <table>
+          <thead>
+            <tr>
+              <th>Band</th>
+              <th>λ (nm)</th>
+              <th>n(λ)</th>
+              <th>δ (°)</th>
+            </tr>
+          </thead>
+          <tbody id="data-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('prism-canvas');
+    const ctx = canvas.getContext('2d');
+    const glassSelect = document.getElementById('glass-select');
+    const incCtrl = document.getElementById('inc-ctrl');
+    const apexCtrl = document.getElementById('apex-ctrl');
+    const incVal = document.getElementById('inc-val');
+    const apexVal = document.getElementById('apex-val');
+    const dataBody = document.getElementById('data-body');
+
+    // Cauchy coefficients (A, B in µm²)
+    const glasses = {
+      sf11:   { A: 1.7376, B: 0.01318 },
+      bk7:    { A: 1.5046, B: 0.00420 },
+      silica: { A: 1.4490, B: 0.00354 }
+    };
+
+    const bands = [
+      { name: 'Violet', nm: 405, color: '#8b5cf6' },
+      { name: 'Blue',   nm: 450, color: '#3b82f6' },
+      { name: 'Cyan',   nm: 490, color: '#2dd4bf' },
+      { name: 'Green',  nm: 532, color: '#4ade80' },
+      { name: 'Yellow', nm: 580, color: '#facc15' },
+      { name: 'Orange', nm: 615, color: '#fb923c' },
+      { name: 'Red',    nm: 660, color: '#ef4444' }
+    ];
+
+    function resize() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      canvas.width = rect.width;
+      canvas.height = rect.height;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    function refractiveIndex(nm, glassKey) {
+      const { A, B } = glasses[glassKey];
+      const um = nm / 1000;
+      return A + B / (um * um);
+    }
+
+    function draw() {
+      const W = canvas.width;
+      const H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+
+      const glassKey = glassSelect.value;
+      const theta1Deg = parseFloat(incCtrl.value);
+      const alphaDeg = parseFloat(apexCtrl.value);
+
+      incVal.textContent = `${theta1Deg.toFixed(1)}°`;
+      apexVal.textContent = `${alphaDeg.toFixed(1)}°`;
+
+      const theta1 = (theta1Deg * Math.PI) / 180;
+      const alpha = (alphaDeg * Math.PI) / 180;
+
+      // Prism geometry centered at (cx, cy)
+      const cx = W * 0.42;
+      const cy = H * 0.52;
+      const sideH = 190;
+      const halfBase = Math.tan(alpha / 2) * sideH;
+
+      const apex = { x: cx, y: cy - sideH * 0.55 };
+      const leftBase = { x: cx - halfBase, y: apex.y + sideH };
+      const rightBase = { x: cx + halfBase, y: apex.y + sideH };
+
+      // Draw prism
+      ctx.fillStyle = 'rgba(126, 232, 250, 0.12)';
+      ctx.strokeStyle = '#7ee8fa';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(apex.x, apex.y);
+      ctx.lineTo(rightBase.x, rightBase.y);
+      ctx.lineTo(leftBase.x, leftBase.y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Entry point on left face (midpoint)
+      const hitX = (apex.x + leftBase.x) * 0.5;
+      const hitY = (apex.y + leftBase.y) * 0.5;
+
+      // Left face normal angle (pointing outward-left)
+      const leftFaceAngle = Math.atan2(leftBase.y - apex.y, leftBase.x - apex.x);
+      const normalInAngle = leftFaceAngle - Math.PI / 2;
+
+      // Incoming white ray
+      const rayInAngle = normalInAngle + theta1;
+      const startX = hitX - Math.cos(rayInAngle) * 180;
+      const startY = hitY - Math.sin(rayInAngle) * 180;
+
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(startX, startY);
+      ctx.lineTo(hitX, hitY);
+      ctx.stroke();
+
+      // Right face normal angle (pointing outward-right)
+      const rightFaceAngle = Math.atan2(rightBase.y - apex.y, rightBase.x - apex.x);
+      const normalOutAngle = rightFaceAngle - Math.PI / 2;
+
+      // Projection screen on right
+      const screenX = W - 45;
+      ctx.strokeStyle = '#334e68';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(screenX, 30);
+      ctx.lineTo(screenX, H - 30);
+      ctx.stroke();
+
+      let rowsHtml = '';
+
+      bands.forEach((b) => {
+        const n = refractiveIndex(b.nm, glassKey);
+        const theta1Prime = Math.asin(Math.sin(theta1) / n);
+        const theta2 = alpha - theta1Prime;
+        const sinTheta2Prime = n * Math.sin(theta2);
+
+        if (Math.abs(sinTheta2Prime) >= 1) {
+          rowsHtml += `<tr><td style="color:${b.color}">${b.name}</td><td>${b.nm}</td><td>${n.toFixed(4)}</td><td>TIR</td></tr>`;
+          return;
+        }
+
+        const theta2Prime = Math.asin(sinTheta2Prime);
+        const devDeg = ((theta1 + theta2Prime - alpha) * 180) / Math.PI;
+
+        // Internal ray direction
+        const internalAngle = normalInAngle + theta1Prime;
+        // Approximate exit point on right face
+        const tExit = 0.55 + (theta1Prime - 0.3) * 0.25;
+        const exitX = apex.x + (rightBase.x - apex.x) * tExit;
+        const exitY = apex.y + (rightBase.y - apex.y) * tExit;
+
+        // Exit ray direction
+        const exitAngle = normalOutAngle + Math.PI + theta2Prime;
+        const dx = Math.cos(exitAngle);
+        const dy = Math.sin(exitAngle);
+        const distToScreen = (screenX - exitX) / Math.max(0.15, dx);
+        const endY = exitY + dy * distToScreen;
+
+        // Draw internal & dispersed rays
+        ctx.strokeStyle = b.color;
+        ctx.lineWidth = 2.2;
+        ctx.globalAlpha = 0.85;
+        ctx.beginPath();
+        ctx.moveTo(hitX, hitY);
+        ctx.lineTo(exitX, exitY);
+        ctx.lineTo(screenX, endY);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+
+        rowsHtml += `<tr>
+          <td style="color:${b.color}">${b.name}</td>
+          <td>${b.nm}</td>
+          <td>${n.toFixed(4)}</td>
+          <td>${devDeg.toFixed(2)}°</td>
+        </tr>`;
+      });
+
+      dataBody.innerHTML = rowsHtml;
+      requestAnimationFrame(draw);
+    }
+
+    draw();
+  </script>
+</body>
+</html>
