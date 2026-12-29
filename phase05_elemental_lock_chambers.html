@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Phase 05 — Elemental Lock Chambers</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: radial-gradient(circle at 50% 20%, #0b1622, #04080e);
+      color: #e2ecf5;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+    }
+    header {
+      text-align: center;
+      margin-bottom: 16px;
+    }
+    h1 {
+      font-size: 1.35rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #ffd166;
+      text-shadow: 0 0 12px rgba(255, 209, 102, 0.35);
+    }
+    p.subtitle {
+      font-size: 0.88rem;
+      color: #8aa0b8;
+      margin-top: 4px;
+    }
+    .tuner-bar {
+      width: 100%;
+      max-width: 1020px;
+      background: #101a26;
+      border: 2px solid #2b4057;
+      border-radius: 12px;
+      padding: 14px 18px;
+      margin-bottom: 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 18px;
+    }
+    .tuner-readout {
+      font-family: monospace;
+      font-size: 1.35rem;
+      font-weight: bold;
+      min-width: 120px;
+    }
+    .tuner-slider-wrap {
+      flex: 1;
+      min-width: 240px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    input[type="range"] {
+      width: 100%;
+      cursor: pointer;
+    }
+    .spectrum-strip {
+      height: 8px;
+      border-radius: 4px;
+      background: linear-gradient(90deg, #7c3aed, #3b82f6, #2dd4bf, #4ade80, #facc15, #fb923c, #ef4444);
+    }
+    .vault-status {
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      background: #241418;
+      color: #f87171;
+      border: 1px solid #7f1d1d;
+    }
+    .vault-status.unlocked {
+      background: #0f2922;
+      color: #4ade80;
+      border-color: #166534;
+      box-shadow: 0 0 16px rgba(74, 222, 128, 0.3);
+    }
+    .chambers-grid {
+      width: 100%;
+      max-width: 1020px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 16px;
+    }
+    .chamber {
+      background: linear-gradient(180deg, #131d29, #0b1118);
+      border: 2px solid #26384d;
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+      transition: border-color 0.2s, transform 0.15s;
+      position: relative;
+    }
+    .chamber.active {
+      border-color: #7ee8fa;
+      transform: translateY(-2px);
+    }
+    .chamber.unlocked {
+      border-color: #4ade80;
+      box-shadow: 0 0 20px rgba(74, 222, 128, 0.15);
+    }
+    .chamber-title {
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+    }
+    .sig-target {
+      font-family: monospace;
+      font-size: 0.82rem;
+      color: #9bb3c9;
+    }
+    .receiver-ring {
+      width: 96px;
+      height: 96px;
+      border-radius: 50%;
+      border: 4px solid #334e68;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2rem;
+      background: #070c12;
+      transition: all 0.35s ease;
+    }
+    .bolt-track {
+      width: 100%;
+      height: 22px;
+      background: #060a0f;
+      border: 1px solid #26384d;
+      border-radius: 6px;
+      position: relative;
+      overflow: hidden;
+    }
+    .bolt {
+      width: 55%;
+      height: 100%;
+      background: linear-gradient(90deg, #64748b, #94a3b8, #475569);
+      border-right: 3px solid #cbd5e1;
+      transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .chamber.unlocked .bolt {
+      transform: translateX(-85%);
+    }
+    .lock-label {
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #f87171;
+    }
+    .chamber.unlocked .lock-label {
+      color: #4ade80;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Phase 05: Elemental Lock Chambers</h1>
+    <p class="subtitle">Select a chamber and tune the spectroscope beam to its resonant wavelength to retract the mechanical bolts</p>
+  </header>
+
+  <div class="tuner-bar">
+    <div class="tuner-readout" id="beam-nm">532 nm</div>
+    <div class="tuner-slider-wrap">
+      <input type="range" id="wl-slider" min="380" max="750" step="1" value="532" />
+      <div class="spectrum-strip"></div>
+    </div>
+    <div class="vault-status" id="master-status">Master Vault: Sealed (0/4)</div>
+  </div>
+
+  <div class="chambers-grid" id="grid"></div>
+
+  <script>
+    const chambers = [
+      { id: 'fire',  name: 'Ember Vault',   icon: '🔥', target: 589, tol: 8, color: '#fb923c', unlocked: false },
+      { id: 'water', name: 'Tide Vault',    icon: '💧', target: 486, tol: 8, color: '#38bdf8', unlocked: false },
+      { id: 'wind',  name: 'Tempest Vault', icon: '💨', target: 501, tol: 8, color: '#2dd4bf', unlocked: false },
+      { id: 'earth', name: 'Crystal Vault', icon: '🪨', target: 532, tol: 8, color: '#4ade80', unlocked: false }
+    ];
+
+    let activeId = 'earth';
+    const grid = document.getElementById('grid');
+    const slider = document.getElementById('wl-slider');
+    const beamNm = document.getElementById('beam-nm');
+    const masterStatus = document.getElementById('master-status');
+
+    function nmToColor(nm) {
+      if (nm < 440) return '#8b5cf6';
+      if (nm < 490) return '#38bdf8';
+      if (nm < 520) return '#2dd4bf';
+      if (nm < 565) return '#4ade80';
+      if (nm < 590) return '#facc15';
+      if (nm < 625) return '#fb923c';
+      return '#ef4444';
+    }
+
+    function render() {
+      const nm = parseInt(slider.value, 10);
+      beamNm.textContent = `${nm} nm`;
+      beamNm.style.color = nmToColor(nm);
+
+      const activeChamber = chambers.find((c) => c.id === activeId);
+      if (activeChamber && !activeChamber.unlocked) {
+        if (Math.abs(nm - activeChamber.target) <= activeChamber.tol) {
+          activeChamber.unlocked = true;
+        }
+      }
+
+      grid.innerHTML = '';
+      let unlockedCount = 0;
+
+      chambers.forEach((c) => {
+        if (c.unlocked) unlockedCount++;
+        const card = document.createElement('div');
+        card.className = `chamber ${c.id === activeId ? 'active' : ''} ${c.unlocked ? 'unlocked' : ''}`;
+        card.innerHTML = `
+          <div class="chamber-title" style="color:${c.color}">${c.name}</div>
+          <div class="sig-target">Signature: ${c.target} nm (±${c.tol} nm)</div>
+          <div class="receiver-ring" style="border-color:${c.unlocked ? c.color : '#334e68'}; box-shadow:${c.unlocked ? `0 0 22px ${c.color}66` : 'none'}">
+            ${c.icon}
+          </div>
+          <div class="bolt-track"><div class="bolt"></div></div>
+          <div class="lock-label">${c.unlocked ? 'Bolt Retracted' : 'Mechanical Lock Engaged'}</div>
+        `;
+        card.addEventListener('click', () => {
+          activeId = c.id;
+          render();
+        });
+        grid.appendChild(card);
+      });
+
+      if (unlockedCount === chambers.length) {
+        masterStatus.textContent = 'Master Vault: UNLOCKED (4/4)';
+        masterStatus.classList.add('unlocked');
+      } else {
+        masterStatus.textContent = `Master Vault: Sealed (${unlockedCount}/4)`;
+        masterStatus.classList.remove('unlocked');
+      }
+    }
+
+    slider.addEventListener('input', render);
+    render();
+  </script>
+</body>
+</html>
