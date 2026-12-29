@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Phase 03 — Configurable Optical Light Source</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #05080f;
+      color: #e2ecf5;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+    }
+    header {
+      text-align: center;
+      margin-bottom: 16px;
+    }
+    h1 {
+      font-size: 1.35rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #7ee8fa;
+      text-shadow: 0 0 12px rgba(126, 232, 250, 0.4);
+    }
+    p.subtitle {
+      font-size: 0.88rem;
+      color: #8aa0b8;
+      margin-top: 4px;
+    }
+    .lab-bench {
+      width: 100%;
+      max-width: 1020px;
+      background: linear-gradient(145deg, #121923, #0b1017);
+      border: 2px solid #2b3e54;
+      border-radius: 14px;
+      padding: 18px;
+      display: grid;
+      grid-template-columns: 1fr 310px;
+      gap: 18px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+    }
+    @media (max-width: 860px) {
+      .lab-bench { grid-template-columns: 1fr; }
+    }
+    .beam-stage {
+      background: #03060a;
+      border: 2px solid #1f2e40;
+      border-radius: 10px;
+      overflow: hidden;
+      min-height: 430px;
+      position: relative;
+    }
+    canvas#beam-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .controls {
+      background: #0e141d;
+      border: 1px solid #243447;
+      border-radius: 10px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .emitter-select {
+      display: flex;
+      gap: 6px;
+    }
+    .emitter-btn {
+      flex: 1;
+      padding: 8px 6px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      background: #17212e;
+      color: #9bb3c9;
+      border: 1px solid #2b3e54;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .emitter-btn.active {
+      background: #1e3a52;
+      color: #7ee8fa;
+      border-color: #7ee8fa;
+    }
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .control-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      color: #b8cadb;
+    }
+    .control-header span.val {
+      font-family: monospace;
+      color: #ffd166;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: #7ee8fa;
+      cursor: pointer;
+    }
+    .spd-box {
+      background: #060a10;
+      border: 1px solid #1f2e40;
+      border-radius: 8px;
+      padding: 10px;
+      margin-top: auto;
+    }
+    .spd-title {
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #7f97ad;
+      margin-bottom: 6px;
+    }
+    canvas#spd-canvas {
+      display: block;
+      width: 100%;
+      height: 80px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Phase 03: Optical White-Light Source</h1>
+    <p class="subtitle">Configure emitter type, beam intensity, direction, divergence, and spectral temperature</p>
+  </header>
+
+  <div class="lab-bench">
+    <div class="beam-stage">
+      <canvas id="beam-canvas"></canvas>
+    </div>
+
+    <div class="controls">
+      <div class="control-group">
+        <div class="control-header"><span>Emitter Type</span></div>
+        <div class="emitter-select">
+          <button class="emitter-btn active" data-type="xenon">Xenon Arc</button>
+          <button class="emitter-btn" data-type="tungsten">Tungsten</button>
+          <button class="emitter-btn" data-type="abyssal">Abyssal Core</button>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <div class="control-header">
+          <span>Beam Intensity</span>
+          <span class="val" id="int-val">80%</span>
+        </div>
+        <input type="range" id="int-ctrl" min="0" max="100" value="80" />
+      </div>
+
+      <div class="control-group">
+        <div class="control-header">
+          <span>Beam Direction</span>
+          <span class="val" id="dir-val">0°</span>
+        </div>
+        <input type="range" id="dir-ctrl" min="-40" max="40" value="0" />
+      </div>
+
+      <div class="control-group">
+        <div class="control-header">
+          <span>Beam Spread</span>
+          <span class="val" id="spread-val">14°</span>
+        </div>
+        <input type="range" id="spread-ctrl" min="2" max="35" value="14" />
+      </div>
+
+      <div class="control-group">
+        <div class="control-header">
+          <span>Color Temperature</span>
+          <span class="val" id="temp-val">5600 K</span>
+        </div>
+        <input type="range" id="temp-ctrl" min="2700" max="9000" step="100" value="5600" />
+      </div>
+
+      <div class="spd-box">
+        <div class="spd-title">Spectral Power Distribution (380–750 nm)</div>
+        <canvas id="spd-canvas"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const beamCanvas = document.getElementById('beam-canvas');
+    const bCtx = beamCanvas.getContext('2d');
+    const spdCanvas = document.getElementById('spd-canvas');
+    const sCtx = spdCanvas.getContext('2d');
+
+    const intCtrl = document.getElementById('int-ctrl');
+    const dirCtrl = document.getElementById('dir-ctrl');
+    const spreadCtrl = document.getElementById('spread-ctrl');
+    const tempCtrl = document.getElementById('temp-ctrl');
+
+    const intVal = document.getElementById('int-val');
+    const dirVal = document.getElementById('dir-val');
+    const spreadVal = document.getElementById('spread-val');
+    const tempVal = document.getElementById('temp-val');
+
+    let emitterType = 'xenon';
+    let t = 0;
+
+    document.querySelectorAll('.emitter-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.emitter-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        emitterType = btn.dataset.type;
+        if (emitterType === 'tungsten') tempCtrl.value = 3200;
+        if (emitterType === 'xenon') tempCtrl.value = 5600;
+        if (emitterType === 'abyssal') tempCtrl.value = 7800;
+      });
+    });
+
+    function resize() {
+      const r1 = beamCanvas.parentElement.getBoundingClientRect();
+      beamCanvas.width = r1.width;
+      beamCanvas.height = r1.height;
+      const r2 = spdCanvas.parentElement.getBoundingClientRect();
+      spdCanvas.width = r2.width - 20;
+      spdCanvas.height = 80;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    function kelvinToRGB(k) {
+      const tNorm = (k - 2700) / (9000 - 2700);
+      const r = Math.round(255 - tNorm * 55);
+      const g = Math.round(210 + tNorm * 35);
+      const b = Math.round(150 + tNorm * 105);
+      return { r, g, b };
+    }
+
+    function drawSPD(intensity, kelvin) {
+      const W = spdCanvas.width;
+      const H = spdCanvas.height;
+      sCtx.clearRect(0, 0, W, H);
+
+      const grad = sCtx.createLinearGradient(0, 0, W, 0);
+      grad.addColorStop(0.0, '#7c3aed');
+      grad.addColorStop(0.25, '#38bdf8');
+      grad.addColorStop(0.5, '#4ade80');
+      grad.addColorStop(0.75, '#facc15');
+      grad.addColorStop(1.0, '#ef4444');
+
+      sCtx.beginPath();
+      sCtx.moveTo(0, H);
+      const tNorm = (kelvin - 2700) / (9000 - 2700);
+      for (let x = 0; x <= W; x += 4) {
+        const u = x / W;
+        const tilt = (1 - u) * tNorm + u * (1 - tNorm);
+        const ripple = emitterType === 'abyssal' ? Math.sin(u * 18) * 0.15 : 0;
+        const amp = Math.max(0.05, Math.min(1, (0.45 + tilt * 0.55 + ripple) * intensity));
+        sCtx.lineTo(x, H - amp * (H - 8));
+      }
+      sCtx.lineTo(W, H);
+      sCtx.closePath();
+      sCtx.fillStyle = grad;
+      sCtx.globalAlpha = 0.75;
+      sCtx.fill();
+      sCtx.globalAlpha = 1;
+    }
+
+    function draw() {
+      t += 0.02;
+      const W = beamCanvas.width;
+      const H = beamCanvas.height;
+      bCtx.clearRect(0, 0, W, H);
+
+      const intensity = parseFloat(intCtrl.value) / 100;
+      const dirDeg = parseFloat(dirCtrl.value);
+      const spreadDeg = parseFloat(spreadCtrl.value);
+      const kelvin = parseInt(tempCtrl.value, 10);
+
+      intVal.textContent = `${Math.round(intensity * 100)}%`;
+      dirVal.textContent = `${dirDeg}°`;
+      spreadVal.textContent = `${spreadDeg}°`;
+      tempVal.textContent = `${kelvin} K`;
+
+      const { r, g, b } = kelvinToRGB(kelvin);
+      const ex = 90;
+      const ey = H * 0.5;
+
+      // Emitter housing
+      bCtx.save();
+      bCtx.translate(ex, ey);
+      bCtx.rotate((dirDeg * Math.PI) / 180);
+
+      // Volumetric Light Cone
+      if (intensity > 0.01) {
+        const len = W * 0.9;
+        const halfSpread = Math.tan((spreadDeg * Math.PI) / 180) * len;
+        const coneGrad = bCtx.createLinearGradient(0, 0, len, 0);
+        coneGrad.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${0.85 * intensity})`);
+        coneGrad.addColorStop(0.5, `rgba(${r}, ${g}, ${b}, ${0.35 * intensity})`);
+        coneGrad.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
+
+        bCtx.fillStyle = coneGrad;
+        bCtx.beginPath();
+        bCtx.moveTo(24, -10);
+        bCtx.lineTo(len, -halfSpread);
+        bCtx.lineTo(len, halfSpread);
+        bCtx.lineTo(24, 10);
+        bCtx.closePath();
+        bCtx.fill();
+      }
+
+      // Emitter body
+      bCtx.fillStyle = '#243447';
+      bCtx.strokeStyle = '#607d99';
+      bCtx.lineWidth = 2;
+      bCtx.fillRect(-35, -24, 60, 48);
+      bCtx.strokeRect(-35, -24, 60, 48);
+
+      // Glowing aperture
+      const pulse = 0.9 + 0.1 * Math.sin(t * 3);
+      bCtx.fillStyle = `rgba(${r}, ${g}, ${b}, ${intensity * pulse})`;
+      bCtx.beginPath();
+      bCtx.arc(25, 0, 12, -Math.PI / 2, Math.PI / 2);
+      bCtx.fill();
+
+      bCtx.restore();
+
+      drawSPD(intensity, kelvin);
+      requestAnimationFrame(draw);
+    }
+
+    draw();
+  </script>
+</body>
+</html>
