@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Phase 11 — Level 1: The Captain's Study</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: radial-gradient(circle at 50% 25%, #0c1f2e, #040a10);
+      color: #e6dcc8;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+    }
+    header {
+      text-align: center;
+      margin-bottom: 14px;
+    }
+    h1 {
+      font-size: 1.4rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #e6b85c;
+    }
+    p.subtitle {
+      font-size: 0.88rem;
+      color: #9ab3c7;
+      margin-top: 4px;
+    }
+    .level-wrap {
+      width: 100%;
+      max-width: 1000px;
+      background: #0e1822;
+      border: 3px solid #8c6525;
+      border-radius: 14px;
+      padding: 18px;
+      display: grid;
+      grid-template-columns: 1fr 290px;
+      gap: 18px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+    }
+    @media (max-width: 840px) {
+      .level-wrap { grid-template-columns: 1fr; }
+    }
+    .stage {
+      background: #050b12;
+      border: 2px solid #24384d;
+      border-radius: 10px;
+      min-height: 400px;
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .hud {
+      background: #131d29;
+      border: 1px solid #2b4057;
+      border-radius: 10px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .objective {
+      background: #0b121a;
+      border-left: 3px solid #e6b85c;
+      padding: 10px 12px;
+      font-size: 0.84rem;
+      line-height: 1.45;
+      color: #cbd5e1;
+    }
+    .ctrl-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .ctrl-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.84rem;
+    }
+    .ctrl-label span.val {
+      font-family: monospace;
+      color: #ffd166;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: #e6b85c;
+      cursor: pointer;
+    }
+    .lock-box {
+      margin-top: auto;
+      padding: 14px;
+      border-radius: 10px;
+      text-align: center;
+      background: #1f1418;
+      border: 2px solid #7f1d1d;
+      transition: all 0.35s ease;
+    }
+    .lock-box.unlocked {
+      background: #0f2922;
+      border-color: #4ade80;
+      box-shadow: 0 0 20px rgba(74, 222, 128, 0.25);
+    }
+    .lock-title {
+      font-weight: 700;
+      font-size: 0.95rem;
+      color: #f87171;
+    }
+    .lock-box.unlocked .lock-title {
+      color: #4ade80;
+    }
+    .lock-sub {
+      font-size: 0.78rem;
+      color: #9ab3c7;
+      margin-top: 4px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Phase 11 — Level 1: The Captain's Study</h1>
+    <p class="subtitle">A calm introductory laboratory: align the prism to unlock the Captain's Ember Lock</p>
+  </header>
+
+  <div class="level-wrap">
+    <div class="stage">
+      <canvas id="study-canvas"></canvas>
+    </div>
+
+    <div class="hud">
+      <div class="objective">
+        <strong>Objective:</strong><br>
+        White light bounces off the stationary 45° mirror into your prism. Rotate the prism until the <strong>Yellow/Amber (589 nm)</strong> band hits the Ember Lock receiver.
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-label">
+          <span>Prism Angle</span>
+          <span class="val" id="prism-val">0.0°</span>
+        </div>
+        <input type="range" id="prism-ctrl" min="-25" max="25" step="0.5" value="-12" />
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-label">
+          <span>Absorption Fingerprint</span>
+          <span class="val">Sodium (589 nm)</span>
+        </div>
+        <div style="height:18px; border-radius:4px; background:linear-gradient(90deg,#7c3aed,#38bdf8,#4ade80,#facc15 58%,#111 59%,#111 61%,#facc15 62%,#ef4444);"></div>
+      </div>
+
+      <div class="lock-box" id="lock-box">
+        <div class="lock-title" id="lock-title">STUDY LOCK: ENGAGED</div>
+        <div class="lock-sub" id="lock-sub">Align the 589 nm band with the receiver</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('study-canvas');
+    const ctx = canvas.getContext('2d');
+    const prismCtrl = document.getElementById('prism-ctrl');
+    const prismVal = document.getElementById('prism-val');
+    const lockBox = document.getElementById('lock-box');
+    const lockTitle = document.getElementById('lock-title');
+    const lockSub = document.getElementById('lock-sub');
+
+    function resize() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      canvas.width = rect.width;
+      canvas.height = rect.height;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    function draw() {
+      const W = canvas.width;
+      const H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+
+      const prismDeg = parseFloat(prismCtrl.value);
+      prismVal.textContent = `${prismDeg.toFixed(1)}°`;
+
+      // 1. Light Source (top-left)
+      const sx = 80, sy = 70;
+      ctx.fillStyle = '#e6b85c';
+      ctx.fillRect(sx - 18, sy - 14, 36, 28);
+
+      // 2. Stationary 45° Mirror (bottom-left)
+      const mx = 80, my = H * 0.55;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy + 14);
+      ctx.lineTo(mx, my);
+      ctx.stroke();
+
+      ctx.save();
+      ctx.translate(mx, my);
+      ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(-24, -3, 48, 6);
+      ctx.restore();
+
+      // Beam from stationary mirror to prism
+      const px = W * 0.46, py = my;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(mx, my);
+      ctx.lineTo(px, py);
+      ctx.stroke();
+
+      // 3. Adjustable Prism
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate((prismDeg * Math.PI) / 180);
+      ctx.fillStyle = 'rgba(126, 232, 250, 0.2)';
+      ctx.strokeStyle = '#7ee8fa';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(0, -45);
+      ctx.lineTo(42, 32);
+      ctx.lineTo(-42, 32);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      // 4. Dispersed Spectrum & Ember Receiver
+      const rx = W - 65;
+      const ry = H * 0.55;
+      const bands = [
+        { nm: 650, col: '#ef4444', dy: -42 },
+        { nm: 589, col: '#facc15', dy: -16 },
+        { nm: 532, col: '#4ade80', dy: 10 },
+        { nm: 460, col: '#38bdf8', dy: 38 }
+      ];
+
+      let unlocked = false;
+      bands.forEach((b) => {
+        const targetY = py + b.dy + prismDeg * 2.4;
+        ctx.strokeStyle = b.col;
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.moveTo(px + 15, py);
+        ctx.lineTo(rx, targetY);
+        ctx.stroke();
+
+        if (b.nm === 589 && Math.abs(targetY - ry) < 14) {
+          unlocked = true;
+        }
+      });
+
+      // Receiver
+      ctx.fillStyle = unlocked ? '#facc15' : '#131d29';
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(rx, ry, 20, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      if (unlocked) {
+        lockBox.classList.add('unlocked');
+        lockTitle.textContent = 'STUDY LOCK: UNLOCKED';
+        lockSub.textContent = 'Level 1 Complete! Proceed to deeper vaults.';
+      } else {
+        lockBox.classList.remove('unlocked');
+        lockTitle.textContent = 'STUDY LOCK: ENGAGED';
+        lockSub.textContent = 'Align the 589 nm band with the receiver';
+      }
+
+      requestAnimationFrame(draw);
+    }
+
+    draw();
+  </script>
+</body>
+</html>
