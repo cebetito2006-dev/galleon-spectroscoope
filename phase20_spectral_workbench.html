@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Phase 20 — Interactive Spectral Workbench</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #05080d;
+      color: #e2ecf5;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 18px;
+    }
+    header {
+      text-align: center;
+      margin-bottom: 14px;
+    }
+    h1 {
+      font-size: 1.35rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #7ee8fa;
+    }
+    p.subtitle {
+      font-size: 0.85rem;
+      color: #8aa0b8;
+      margin-top: 3px;
+    }
+    .workbench {
+      width: 100%;
+      max-width: 1040px;
+      background: #0c121b;
+      border: 2px solid #24364a;
+      border-radius: 14px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .enlarged-spec {
+      background: #04070b;
+      border: 1px solid #1e2d3d;
+      border-radius: 10px;
+      padding: 12px;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 150px;
+      cursor: crosshair;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 14px;
+    }
+    .card {
+      background: #111924;
+      border: 1px solid #24364a;
+      border-radius: 10px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .card h2 {
+      font-size: 0.82rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #8aa0b8;
+    }
+    .metric-row {
+      display: flex;
+      justify-content: space-between;
+      font-family: monospace;
+      font-size: 0.92rem;
+      padding: 4px 0;
+      border-bottom: 1px solid #1b2838;
+    }
+    .metric-row span.val { color: #5ef2d6; font-weight: bold; }
+    .ctrl-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      color: #cbd5e1;
+    }
+    input[type="range"] { width: 100%; cursor: pointer; }
+    .btn-row { display: flex; gap: 6px; flex-wrap: wrap; }
+    button {
+      flex: 1;
+      padding: 6px 8px;
+      background: #162230;
+      color: #cbd5e1;
+      border: 1px solid #2b4057;
+      border-radius: 6px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.active {
+      background: #1c364d;
+      color: #7ee8fa;
+      border-color: #7ee8fa;
+    }
+    .ref-info {
+      font-size: 0.82rem;
+      line-height: 1.45;
+      color: #b8cadb;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Phase 20: Interactive Spectral Workbench</h1>
+    <p class="subtitle">Compact scientific interface for enlarged absorption signatures, measurements, and optical controls</p>
+  </header>
+
+  <div class="workbench">
+    <div class="enlarged-spec">
+      <canvas id="wb-canvas"></canvas>
+    </div>
+
+    <div class="grid-3">
+      <!-- Wavelength Measurements -->
+      <div class="card">
+        <h2>Wavelength Measurements</h2>
+        <div class="metric-row"><span>Cursor Wavelength</span><span class="val" id="m-nm">532.0 nm</span></div>
+        <div class="metric-row"><span>Frequency (ν)</span><span class="val" id="m-thz">563.5 THz</span></div>
+        <div class="metric-row"><span>Photon Energy (E)</span><span class="val" id="m-ev">2.33 eV</span></div>
+        <div class="metric-row"><span>Spectral Shift</span><span class="val" id="m-shift">0.0 nm</span></div>
+      </div>
+
+      <!-- Prism & Mirror Controls -->
+      <div class="card">
+        <h2>Prism &amp; Mirror Controls</h2>
+        <div>
+          <div class="ctrl-label"><span>Prism Angle</span><span id="p-lbl" style="color:#ffd166;font-family:monospace">0°</span></div>
+          <input type="range" id="p-ctrl" min="-20" max="20" step="1" value="0" />
+        </div>
+        <div>
+          <div class="ctrl-label" style="margin-bottom:5px;"><span>Mirror Orientation</span></div>
+          <div class="btn-row" id="mirror-btns">
+            <button data-m="-45">-45°</button>
+            <button class="active" data-m="0">0°</button>
+            <button data-m="45">+45°</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Elemental Reference -->
+      <div class="card">
+        <h2>Elemental Reference</h2>
+        <div class="btn-row" id="el-btns">
+          <button class="active" data-el="hydrogen">H</button>
+          <button data-el="sodium">Na</button>
+          <button data-el="mercury">Hg</button>
+          <button data-el="abyssal">Abyssal</button>
+        </div>
+        <div class="ref-info" id="ref-info"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const refs = {
+      hydrogen: { name: 'Hydrogen (H)', lines: [410.2, 434.0, 486.1, 656.3], note: 'Balmer series; key 486.1 nm Tide signature.' },
+      sodium:   { name: 'Sodium (Na)',   lines: [498.3, 568.8, 589.0, 589.6], note: 'Strong 589 nm yellow doublet; Ember Lock key.' },
+      mercury:  { name: 'Mercury (Hg)',  lines: [404.7, 435.8, 546.1, 577.0], note: 'Sharp 546.1 nm green line; Tempest reference.' },
+      abyssal:  { name: 'Abyssal Crystal', lines: [442.0, 501.0, 532.0, 618.5], note: '532.0 nm emerald resonance; Crystal Seal.' }
+    };
+
+    let currentEl = 'hydrogen';
+    let mirrorDeg = 0;
+    let cursorNm = 532;
+
+    const canvas = document.getElementById('wb-canvas');
+    const ctx = canvas.getContext('2d');
+    const pCtrl = document.getElementById('p-ctrl');
+    const pLbl = document.getElementById('p-lbl');
+    const refInfo = document.getElementById('ref-info');
+
+    document.querySelectorAll('#mirror-btns button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#mirror-btns button').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        mirrorDeg = parseInt(btn.dataset.m, 10);
+        draw();
+      });
+    });
+
+    document.querySelectorAll('#el-btns button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#el-btns button').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentEl = btn.dataset.el;
+        draw();
+      });
+    });
+
+    pCtrl.addEventListener('input', draw);
+
+    function nmToRGB(nm) {
+      let r = 0, g = 0, b = 0;
+      if (nm >= 380 && nm < 440) { r = -(nm - 440) / 60; b = 1; }
+      else if (nm < 490) { g = (nm - 440) / 50; b = 1; }
+      else if (nm < 510) { g = 1; b = -(nm - 510) / 20; }
+      else if (nm < 580) { r = (nm - 510) / 70; g = 1; }
+      else if (nm < 645) { r = 1; g = -(nm - 645) / 65; }
+      else if (nm <= 750) { r = 1; }
+      return [Math.round(r * 255), Math.round(g * 255), Math.round(b * 255)];
+    }
+
+    function updateMetrics(shift) {
+      const thz = 299792.458 / cursorNm;
+      const ev = 1239.84 / cursorNm;
+      document.getElementById('m-nm').textContent = `${cursorNm.toFixed(1)} nm`;
+      document.getElementById('m-thz').textContent = `${thz.toFixed(1)} THz`;
+      document.getElementById('m-ev').textContent = `${ev.toFixed(2)} eV`;
+      document.getElementById('m-shift').textContent = `${shift >= 0 ? '+' : ''}${shift.toFixed(1)} nm`;
+    }
+
+    function draw() {
+      const W = canvas.width;
+      const H = canvas.height;
+      const prismDeg = parseInt(pCtrl.value, 10);
+      pLbl.textContent = `${prismDeg}°`;
+
+      const shift = prismDeg * 1.2 + mirrorDeg * 0.2;
+      updateMetrics(shift);
+
+      ctx.clearRect(0, 0, W, H);
+      for (let x = 0; x < W; x++) {
+        const nm = 380 + (x / W) * (750 - 380);
+        const [r, g, b] = nmToRGB(nm);
+        ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
+        ctx.fillRect(x, 8, 1, H - 32);
+      }
+
+      const el = refs[currentEl];
+      el.lines.forEach((nm) => {
+        const x = ((nm + shift - 380) / (750 - 380)) * W;
+        ctx.fillStyle = 'rgba(4, 7, 11, 0.95)';
+        ctx.fillRect(x - 2.5, 8, 5, H - 32);
+      });
+
+      ctx.fillStyle = '#8aa0b8';
+      ctx.font = '11px monospace';
+      ctx.textAlign = 'center';
+      for (let nm = 400; nm <= 750; nm += 50) {
+        const x = ((nm - 380) / (750 - 380)) * W;
+        ctx.fillText(`${nm} nm`, x, H - 6);
+      }
+
+      refInfo.innerHTML = `<strong>${el.name}</strong><br>Lines: ${el.lines.join(', ')} nm<br>${el.note}`;
+    }
+
+    canvas.addEventListener('mousemove', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const x = Math.max(0, Math.min(rect.width, e.clientX - rect.left));
+      cursorNm = 380 + (x / rect.width) * (750 - 380);
+      draw();
+    });
+
+    function resize() {
+      canvas.width = canvas.parentElement.clientWidth - 24;
+      canvas.height = 150;
+      draw();
+    }
+    window.addEventListener('resize', resize);
+    resize();
+  </script>
+</body>
+</html>
