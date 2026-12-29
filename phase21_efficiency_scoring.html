@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Phase 21 — Experimental Efficiency Scoring</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #05080f;
+      color: #e2ecf5;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+    }
+    header {
+      text-align: center;
+      margin-bottom: 16px;
+    }
+    h1 {
+      font-size: 1.35rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #ffd166;
+    }
+    p.subtitle {
+      font-size: 0.88rem;
+      color: #8aa0b8;
+      margin-top: 4px;
+    }
+    .score-board {
+      width: 100%;
+      max-width: 960px;
+      background: #0d141e;
+      border: 2px solid #24364a;
+      border-radius: 14px;
+      padding: 20px;
+      display: grid;
+      grid-template-columns: 1fr 260px;
+      gap: 18px;
+    }
+    @media (max-width: 800px) {
+      .score-board { grid-template-columns: 1fr; }
+    }
+    .metrics {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .metric-card {
+      background: #111a26;
+      border: 1px solid #24364a;
+      border-radius: 8px;
+      padding: 10px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.88rem;
+    }
+    .metric-card span.val {
+      font-family: monospace;
+      font-size: 1.05rem;
+      font-weight: bold;
+      color: #7ee8fa;
+    }
+    .metric-card span.neg { color: #f87171; }
+    .sim-btns {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    button {
+      padding: 8px 12px;
+      background: #162333;
+      color: #cbd5e1;
+      border: 1px solid #2b4057;
+      border-radius: 7px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { border-color: #7ee8fa; color: #7ee8fa; }
+    .rank-panel {
+      background: #091018;
+      border: 2px solid #b8862d;
+      border-radius: 12px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 10px;
+    }
+    .rank-letter {
+      font-size: 4rem;
+      font-weight: 900;
+      color: #ffd166;
+      text-shadow: 0 0 20px rgba(255, 209, 102, 0.45);
+    }
+    .total-score {
+      font-family: monospace;
+      font-size: 1.5rem;
+      color: #4ade80;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Phase 21: Experimental Efficiency Scoring</h1>
+    <p class="subtitle">Evaluate identifications, mirror discipline, attempts, completed vaults, and remaining time</p>
+  </header>
+
+  <div class="score-board">
+    <div class="metrics">
+      <div class="metric-card">
+        <span>Successful Identifications (+250)</span>
+        <span class="val" id="v-id">3</span>
+      </div>
+      <div class="metric-card">
+        <span>Completed Vaults (+500)</span>
+        <span class="val" id="v-vaults">2</span>
+      </div>
+      <div class="metric-card">
+        <span>Unnecessary Mirror Rotations (-25)</span>
+        <span class="val neg" id="v-rot">2</span>
+      </div>
+      <div class="metric-card">
+        <span>Experiment Attempts (Accuracy)</span>
+        <span class="val" id="v-att">4 (75%)</span>
+      </div>
+      <div class="metric-card">
+        <span>Remaining Challenge Time (+10/s)</span>
+        <span class="val" id="v-time">45s</span>
+      </div>
+
+      <div class="sim-btns">
+        <button id="b-id">+1 Identification</button>
+        <button id="b-vault">+1 Vault</button>
+        <button id="b-rot">+1 Extra Rotation</button>
+        <button id="b-fail">+1 Failed Attempt</button>
+        <button id="b-reset">Reset</button>
+      </div>
+    </div>
+
+    <div class="rank-panel">
+      <div style="font-size:0.8rem;text-transform:uppercase;letter-spacing:0.1em;color:#8aa0b8;">Explorer Rank</div>
+      <div class="rank-letter" id="rank-letter">A</div>
+      <div class="total-score" id="total-score">2,150 pts</div>
+      <div style="font-size:0.78rem;color:#8aa0b8;" id="rank-note">High optical precision</div>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      identifications: 3,
+      vaults: 2,
+      extraRotations: 2,
+      attempts: 4,
+      timeLeft: 45
+    };
+
+    function update() {
+      const accuracy = state.attempts > 0 ? Math.round((state.identifications / state.attempts) * 100) : 100;
+      const score = Math.max(
+        0,
+        state.identifications * 250 +
+        state.vaults * 500 -
+        state.extraRotations * 25 +
+        state.timeLeft * 10
+      );
+
+      let rank = 'C', note = 'Needs calibration';
+      if (score >= 2500) { rank = 'S'; note = 'Master Spectroscopist'; }
+      else if (score >= 1800) { rank = 'A'; note = 'High optical precision'; }
+      else if (score >= 1000) { rank = 'B'; note = 'Solid field work'; }
+
+      document.getElementById('v-id').textContent = state.identifications;
+      document.getElementById('v-vaults').textContent = state.vaults;
+      document.getElementById('v-rot').textContent = state.extraRotations;
+      document.getElementById('v-att').textContent = `${state.attempts} (${accuracy}%)`;
+      document.getElementById('v-time').textContent = `${state.timeLeft}s`;
+      document.getElementById('total-score').textContent = `${score.toLocaleString()} pts`;
+      document.getElementById('rank-letter').textContent = rank;
+      document.getElementById('rank-note').textContent = note;
+    }
+
+    document.getElementById('b-id').addEventListener('click', () => { state.identifications++; state.attempts++; update(); });
+    document.getElementById('b-vault').addEventListener('click', () => { state.vaults++; update(); });
+    document.getElementById('b-rot').addEventListener('click', () => { state.extraRotations++; update(); });
+    document.getElementById('b-fail').addEventListener('click', () => { state.attempts++; update(); });
+    document.getElementById('b-reset').addEventListener('click', () => {
+      state.identifications = 0; state.vaults = 0; state.extraRotations = 0; state.attempts = 0; state.timeLeft = 60;
+      update();
+    });
+
+    setInterval(() => {
+      if (state.timeLeft > 0) {
+        state.timeLeft--;
+        update();
+      }
+    }, 1000);
+
+    update();
+  </script>
+</body>
+</html>
