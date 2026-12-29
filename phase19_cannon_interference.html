@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Phase 19 — Moving Cannon Interference</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #07090d;
+      color: #e2ecf5;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+    }
+    header {
+      text-align: center;
+      margin-bottom: 14px;
+    }
+    h1 {
+      font-size: 1.35rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #fb923c;
+    }
+    p.subtitle {
+      font-size: 0.88rem;
+      color: #8aa0b8;
+      margin-top: 4px;
+    }
+    .wrap {
+      width: 100%;
+      max-width: 1020px;
+      background: #0e141c;
+      border: 2px solid #3a2d24;
+      border-radius: 14px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 390px;
+      background: #05070a;
+      border: 1px solid #263445;
+      border-radius: 10px;
+    }
+    .bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    button {
+      padding: 8px 16px;
+      background: #1c364d;
+      color: #7ee8fa;
+      border: 1px solid #7ee8fa;
+      border-radius: 8px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+      border-color: #f87171;
+      color: #f87171;
+    }
+    .status {
+      font-family: monospace;
+      font-size: 0.9rem;
+      color: #ffd166;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Phase 19: Moving Cannon Interference</h1>
+    <p class="subtitle">Heavy cannon ballast slides along wooden rails, blocking equipment access and optical paths</p>
+  </header>
+
+  <div class="wrap">
+    <canvas id="cannon-sim"></canvas>
+    <div class="bar">
+      <div style="display:flex; gap:10px;">
+        <button id="route-btn">Route: Direct Rail Path</button>
+        <button id="speed-btn">Rail Speed: Normal</button>
+      </div>
+      <div class="status" id="status-lbl">Beam Status: Clear</div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('cannon-sim');
+    const ctx = canvas.getContext('2d');
+    const routeBtn = document.getElementById('route-btn');
+    const speedBtn = document.getElementById('speed-btn');
+    const statusLbl = document.getElementById('status-lbl');
+
+    let useBypass = false;
+    let fast = false;
+    let t = 0;
+
+    routeBtn.addEventListener('click', () => {
+      useBypass = !useBypass;
+      routeBtn.textContent = useBypass ? 'Route: Upper Bypass' : 'Route: Direct Rail Path';
+    });
+
+    speedBtn.addEventListener('click', () => {
+      fast = !fast;
+      speedBtn.textContent = fast ? 'Rail Speed: Heavy Roll' : 'Rail Speed: Normal';
+    });
+
+    function resize() {
+      canvas.width = canvas.parentElement.clientWidth - 36;
+      canvas.height = 390;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    function draw() {
+      t += fast ? 0.04 : 0.02;
+      const W = canvas.width;
+      const H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+
+      const railY = H * 0.65;
+      const upperY = H * 0.25;
+
+      // Wooden Rails
+      ctx.fillStyle = '#4a3222';
+      ctx.fillRect(80, railY + 28, W - 160, 12);
+      ctx.fillStyle = '#6b4932';
+      for (let x = 100; x < W - 100; x += 45) {
+        ctx.fillRect(x, railY + 38, 14, 10);
+      }
+
+      // Sliding Cannon Ballast
+      const cannonX = W * 0.5 + Math.sin(t) * (W * 0.28);
+      const cannonW = 90;
+
+      // Cannon carriage & barrel
+      ctx.fillStyle = '#2d3748';
+      ctx.fillRect(cannonX - 45, railY - 24, cannonW, 38);
+      ctx.fillStyle = '#1a202c';
+      ctx.fillRect(cannonX - 35, railY - 38, 70, 20);
+      // Iron wheels
+      ctx.fillStyle = '#718096';
+      ctx.beginPath(); ctx.arc(cannonX - 28, railY + 20, 10, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(cannonX + 28, railY + 20, 10, 0, Math.PI * 2); ctx.fill();
+
+      // Emitter & Receiver
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(25, railY - 12, 24, 24);
+
+      const rxX = W - 55;
+      const blocked = !useBypass && Math.abs(cannonX - W * 0.5) < 220;
+
+      // Lock route button if cannon is right in front of the left mirror
+      const accessBlocked = Math.abs(cannonX - W * 0.24) < 60;
+      routeBtn.disabled = accessBlocked;
+
+      ctx.strokeStyle = blocked ? 'rgba(248, 113, 113, 0.35)' : '#7ee8fa';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(49, railY);
+
+      if (!useBypass) {
+        ctx.lineTo(blocked ? cannonX - 45 : rxX, railY);
+      } else {
+        const m1x = W * 0.20, m2x = W * 0.80;
+        ctx.lineTo(m1x, railY);
+        ctx.lineTo(m1x, upperY);
+        ctx.lineTo(m2x, upperY);
+        ctx.lineTo(m2x, railY);
+        ctx.lineTo(rxX, railY);
+      }
+      ctx.stroke();
+
+      // Receiver
+      ctx.fillStyle = !blocked ? '#4ade80' : '#131d29';
+      ctx.strokeStyle = '#7ee8fa';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(rxX, railY, 18, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+      statusLbl.textContent = accessBlocked
+        ? 'Equipment Access: BLOCKED by Cannon!'
+        : blocked
+        ? 'Beam Status: OBSTRUCTED (Switch to Upper Bypass)'
+        : 'Beam Status: Clear & Receiving';
+
+      requestAnimationFrame(draw);
+    }
+
+    draw();
+  </script>
+</body>
+</html>
