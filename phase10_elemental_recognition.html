@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Phase 10 — Elemental Recognition Logic</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #060a10;
+      color: #e2ecf5;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+    }
+    header {
+      text-align: center;
+      margin-bottom: 16px;
+    }
+    h1 {
+      font-size: 1.35rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #7ee8fa;
+    }
+    p.subtitle {
+      font-size: 0.88rem;
+      color: #8aa0b8;
+      margin-top: 4px;
+    }
+    .engine-wrap {
+      width: 100%;
+      max-width: 1020px;
+      background: #0d141e;
+      border: 2px solid #24364a;
+      border-radius: 14px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .input-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    button {
+      padding: 8px 14px;
+      background: #131d29;
+      color: #cbd5e1;
+      border: 1px solid #2b4057;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.active {
+      background: #1c364d;
+      color: #7ee8fa;
+      border-color: #7ee8fa;
+    }
+    button.run {
+      margin-left: auto;
+      background: linear-gradient(180deg, #2dd4bf, #0d9488);
+      color: #041014;
+      border: none;
+    }
+    .spec-box {
+      background: #04070b;
+      border: 1px solid #1e2d3d;
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .spec-label {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #8aa0b8;
+      margin-bottom: 6px;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 80px;
+    }
+    .vaults-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+    }
+    .vault-card {
+      background: #111a26;
+      border: 2px solid #24364a;
+      border-radius: 10px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: all 0.3s ease;
+    }
+    .vault-card.unlocked {
+      border-color: #4ade80;
+      box-shadow: 0 0 18px rgba(74, 222, 128, 0.2);
+    }
+    .vault-name {
+      font-weight: 700;
+      font-size: 0.95rem;
+    }
+    .vault-conf {
+      font-family: monospace;
+      font-size: 0.82rem;
+      color: #ffd166;
+    }
+    .vault-state {
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #f87171;
+    }
+    .vault-card.unlocked .vault-state {
+      color: #4ade80;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Phase 10: Elemental Recognition Logic</h1>
+    <p class="subtitle">Compare incoming absorption fingerprints against stored references to unlock vault mechanisms</p>
+  </header>
+
+  <div class="engine-wrap">
+    <div class="input-bar" id="sample-bar">
+      <button class="active" data-sample="hydrogen">Sample: Hydrogen</button>
+      <button data-sample="sodium">Sample: Sodium</button>
+      <button data-sample="mercury">Sample: Mercury</button>
+      <button data-sample="abyssal">Sample: Abyssal Crystal</button>
+      <button data-sample="corrupted">Sample: Corrupted / Noise</button>
+      <button class="run" id="verify-btn">Run Recognition</button>
+    </div>
+
+    <div class="spec-box">
+      <div class="spec-label">Incoming Absorption Fingerprint (380–750 nm)</div>
+      <canvas id="in-spec"></canvas>
+    </div>
+
+    <div class="vaults-grid" id="vaults-grid"></div>
+  </div>
+
+  <script>
+    const references = [
+      { id: 'hydrogen', vault: 'Tide Vault (H)',          color: '#38bdf8', lines: [410.2, 434.0, 486.1, 656.3] },
+      { id: 'sodium',   vault: 'Ember Vault (Na)',        color: '#fb923c', lines: [498.3, 568.8, 589.0, 589.6] },
+      { id: 'mercury',  vault: 'Tempest Vault (Hg)',      color: '#2dd4bf', lines: [404.7, 435.8, 546.1, 577.0, 579.1] },
+      { id: 'abyssal',  vault: 'Crystal Vault (Abyssal)', color: '#4ade80', lines: [442.0, 501.0, 532.0, 618.5] }
+    ];
+
+    const samples = {
+      hydrogen:  [410.5, 433.8, 486.2, 656.0],
+      sodium:    [498.1, 569.0, 589.1, 589.5],
+      mercury:   [404.9, 435.6, 546.3, 577.2, 579.0],
+      abyssal:   [442.2, 500.8, 532.1, 618.4],
+      corrupted: [425.0, 515.0, 602.0, 670.0]
+    };
+
+    let currentSample = 'hydrogen';
+    const unlockedVaults = new Set();
+    const canvas = document.getElementById('in-spec');
+    const ctx = canvas.getContext('2d');
+    const vaultsGrid = document.getElementById('vaults-grid');
+
+    document.querySelectorAll('#sample-bar button[data-sample]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#sample-bar button[data-sample]').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentSample = btn.dataset.sample;
+        drawSpectrum();
+      });
+    });
+
+    function nmToRGB(nm) {
+      let r = 0, g = 0, b = 0;
+      if (nm >= 380 && nm < 440) { r = -(nm - 440) / 60; b = 1; }
+      else if (nm < 490) { g = (nm - 440) / 50; b = 1; }
+      else if (nm < 510) { g = 1; b = -(nm - 510) / 20; }
+      else if (nm < 580) { r = (nm - 510) / 70; g = 1; }
+      else if (nm < 645) { r = 1; g = -(nm - 645) / 65; }
+      else if (nm <= 750) { r = 1; }
+      return [Math.round(r * 255), Math.round(g * 255), Math.round(b * 255)];
+    }
+
+    function computeConfidence(inLines, refLines, tol = 2.5) {
+      let matched = 0;
+      refLines.forEach((rNm) => {
+        if (inLines.some((iNm) => Math.abs(iNm - rNm) <= tol)) matched++;
+      });
+      return Math.round((matched / refLines.length) * 100);
+    }
+
+    function drawSpectrum() {
+      const W = canvas.width;
+      const H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+
+      for (let x = 0; x < W; x++) {
+        const nm = 380 + (x / W) * (750 - 380);
+        const [r, g, b] = nmToRGB(nm);
+        ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
+        ctx.fillRect(x, 0, 1, H - 20);
+      }
+
+      samples[currentSample].forEach((nm) => {
+        const x = ((nm - 380) / (750 - 380)) * W;
+        ctx.fillStyle = 'rgba(4, 7, 11, 0.95)';
+        ctx.fillRect(x - 2, 0, 4, H - 20);
+      });
+
+      ctx.fillStyle = '#8aa0b8';
+      ctx.font = '10px monospace';
+      ctx.textAlign = 'center';
+      for (let nm = 400; nm <= 750; nm += 50) {
+        const x = ((nm - 380) / (750 - 380)) * W;
+        ctx.fillText(`${nm} nm`, x, H - 5);
+      }
+    }
+
+    function renderVaults(results = {}) {
+      vaultsGrid.innerHTML = references
+        .map((ref) => {
+          const conf = results[ref.id] ?? 0;
+          const isUnlocked = unlockedVaults.has(ref.id);
+          return `<div class="vault-card ${isUnlocked ? 'unlocked' : ''}">
+            <div class="vault-name" style="color:${ref.color}">${ref.vault}</div>
+            <div class="vault-conf">Match Confidence: ${conf}%</div>
+            <div class="vault-state">${isUnlocked ? 'UNLOCKED' : 'LOCKED'}</div>
+          </div>`;
+        })
+        .join('');
+    }
+
+    document.getElementById('verify-btn').addEventListener('click', () => {
+      const inLines = samples[currentSample];
+      const results = {};
+      references.forEach((ref) => {
+        const conf = computeConfidence(inLines, ref.lines);
+        results[ref.id] = conf;
+        if (conf === 100) unlockedVaults.add(ref.id);
+      });
+      renderVaults(results);
+    });
+
+    function resize() {
+      canvas.width = canvas.parentElement.clientWidth - 24;
+      canvas.height = 80;
+      drawSpectrum();
+    }
+    window.addEventListener('resize', resize);
+    renderVaults();
+    resize();
+  </script>
+</body>
+</html>
