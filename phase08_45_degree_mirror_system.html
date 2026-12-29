@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Phase 08 — 45° Mirror Routing System</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #060a10;
+      color: #e2ecf5;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+    }
+    header {
+      text-align: center;
+      margin-bottom: 16px;
+    }
+    h1 {
+      font-size: 1.35rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #7ee8fa;
+    }
+    p.subtitle {
+      font-size: 0.88rem;
+      color: #8aa0b8;
+      margin-top: 4px;
+    }
+    .system-wrap {
+      width: 100%;
+      max-width: 1040px;
+      background: #0d141e;
+      border: 2px solid #24364a;
+      border-radius: 14px;
+      padding: 18px;
+      display: grid;
+      grid-template-columns: 1fr 290px;
+      gap: 18px;
+    }
+    @media (max-width: 860px) {
+      .system-wrap { grid-template-columns: 1fr; }
+    }
+    .stage {
+      background: #04070b;
+      border: 1px solid #1e2d3d;
+      border-radius: 10px;
+      min-height: 440px;
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+    }
+    .switchboard {
+      background: #111a26;
+      border: 1px solid #24364a;
+      border-radius: 10px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .switch-card {
+      background: #0b1118;
+      border: 1px solid #26384d;
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .switch-info {
+      font-size: 0.84rem;
+    }
+    .switch-info span {
+      display: block;
+      font-family: monospace;
+      font-size: 0.78rem;
+      color: #ffd166;
+      margin-top: 2px;
+    }
+    button.toggle-btn {
+      padding: 6px 12px;
+      background: #1c364d;
+      color: #7ee8fa;
+      border: 1px solid #7ee8fa;
+      border-radius: 6px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button.toggle-btn:hover {
+      background: #254866;
+    }
+    .route-log {
+      margin-top: auto;
+      background: #060a10;
+      border: 1px solid #1e2d3d;
+      border-radius: 8px;
+      padding: 10px;
+      font-family: monospace;
+      font-size: 0.78rem;
+      color: #9bb3c9;
+      line-height: 1.45;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Phase 08: 45° Mirror Routing System</h1>
+    <p class="subtitle">Flip the mechanical switches (or click mirrors) to rotate panels by exact 45° increments</p>
+  </header>
+
+  <div class="system-wrap">
+    <div class="stage">
+      <canvas id="mirror-canvas"></canvas>
+    </div>
+
+    <div class="switchboard">
+      <div id="switches"></div>
+      <div class="route-log" id="route-log">Beam Trajectory: Initializing...</div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('mirror-canvas');
+    const ctx = canvas.getContext('2d');
+    const switchesEl = document.getElementById('switches');
+    const routeLog = document.getElementById('route-log');
+
+    // Mirror states: 'bypass' (retracted), 'pos45' (+45°), 'neg45' (-45°)
+    const mirrors = [
+      { id: 'M1', gx: 0.30, gy: 0.50, state: 'pos45' },
+      { id: 'M2', gx: 0.30, gy: 0.22, state: 'neg45' },
+      { id: 'M3', gx: 0.65, gy: 0.22, state: 'pos45' },
+      { id: 'M4', gx: 0.65, gy: 0.78, state: 'bypass' },
+      { id: 'M5', gx: 0.30, gy: 0.78, state: 'neg45' }
+    ];
+
+    const targets = [
+      { name: 'Ember Receiver',   gx: 0.88, gy: 0.22, color: '#fb923c' },
+      { name: 'Tide Receiver',    gx: 0.88, gy: 0.50, color: '#38bdf8' },
+      { name: 'Crystal Receiver', gx: 0.88, gy: 0.78, color: '#4ade80' }
+    ];
+
+    const stateOrder = ['pos45', 'neg45', 'bypass'];
+    const stateLabels = { pos45: '+45°', neg45: '-45°', bypass: 'Bypass' };
+
+    function cycleMirror(m) {
+      const idx = stateOrder.indexOf(m.state);
+      m.state = stateOrder[(idx + 1) % stateOrder.length];
+      renderSwitches();
+    }
+
+    function renderSwitches() {
+      switchesEl.innerHTML = '';
+      mirrors.forEach((m) => {
+        const card = document.createElement('div');
+        card.className = 'switch-card';
+        card.innerHTML = `
+          <div class="switch-info">
+            Mirror ${m.id}
+            <span>Angle: ${stateLabels[m.state]}</span>
+          </div>
+          <button class="toggle-btn">Rotate 45°</button>
+        `;
+        card.querySelector('button').addEventListener('click', () => cycleMirror(m));
+        switchesEl.appendChild(card);
+      });
+    }
+
+    function resize() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      canvas.width = rect.width;
+      canvas.height = rect.height;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    canvas.addEventListener('click', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      mirrors.forEach((m) => {
+        const px = m.gx * canvas.width;
+        const py = m.gy * canvas.height;
+        if (Math.hypot(mx - px, my - py) < 28) cycleMirror(m);
+      });
+    });
+
+    function traceBeam(W, H) {
+      let x = 35;
+      let y = H * 0.50;
+      let dx = 1;
+      let dy = 0;
+
+      const points = [{ x, y }];
+      const bounces = [];
+      let hitTarget = null;
+
+      for (let step = 0; step < 10; step++) {
+        let bestT = Infinity;
+        let hitMirror = null;
+
+        mirrors.forEach((m) => {
+          if (m.state === 'bypass') return;
+          const mx = m.gx * W;
+          const my = m.gy * H;
+          const vx = mx - x;
+          const vy = my - y;
+          const proj = vx * dx + vy * dy;
+          if (proj > 10) {
+            const perp = Math.abs(vx * dy - vy * dx);
+            if (perp < 14 && proj < bestT) {
+              bestT = proj;
+              hitMirror = m;
+            }
+          }
+        });
+
+        targets.forEach((t) => {
+          const tx = t.gx * W;
+          const ty = t.gy * H;
+          const vx = tx - x;
+          const vy = ty - y;
+          const proj = vx * dx + vy * dy;
+          if (proj > 10 && Math.abs(vx * dy - vy * dx) < 18 && proj < bestT) {
+            bestT = proj;
+            hitMirror = null;
+            hitTarget = t;
+          }
+        });
+
+        if (hitMirror) {
+          x = hitMirror.gx * W;
+          y = hitMirror.gy * H;
+          points.push({ x, y });
+          bounces.push(`${hitMirror.id} (${stateLabels[hitMirror.state]})`);
+
+          // Exact 90-degree reflection for +45° or -45° mirror
+          const oldDx = dx;
+          const oldDy = dy;
+          if (hitMirror.state === 'pos45') {
+            dx = oldDy;
+            dy = oldDx;
+          } else {
+            dx = -oldDy;
+            dy = -oldDx;
+          }
+        } else if (hitTarget) {
+          points.push({ x: hitTarget.gx * W, y: hitTarget.gy * H });
+          break;
+        } else {
+          points.push({ x: x + dx * 900, y: y + dy * 900 });
+          break;
+        }
+      }
+
+      return { points, bounces, hitTarget };
+    }
+
+    function draw() {
+      const W = canvas.width;
+      const H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+
+      // Emitter
+      ctx.fillStyle = '#334e68';
+      ctx.fillRect(10, H * 0.50 - 16, 26, 32);
+      ctx.fillStyle = '#7ee8fa';
+      ctx.fillRect(34, H * 0.50 - 6, 4, 12);
+
+      // Trace beam
+      const { points, bounces, hitTarget } = traceBeam(W, H);
+
+      ctx.strokeStyle = '#7ee8fa';
+      ctx.lineWidth = 4;
+      ctx.shadowColor = '#7ee8fa';
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      points.forEach((p, idx) => {
+        if (idx === 0) ctx.moveTo(p.x, p.y);
+        else ctx.lineTo(p.x, p.y);
+      });
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      // Draw mirrors
+      mirrors.forEach((m) => {
+        const mx = m.gx * W;
+        const my = m.gy * H;
+        ctx.save();
+        ctx.translate(mx, my);
+
+        if (m.state === 'bypass') {
+          ctx.strokeStyle = '#334e68';
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath();
+          ctx.arc(0, 0, 16, 0, Math.PI * 2);
+          ctx.stroke();
+        } else {
+          const angle = m.state === 'pos45' ? Math.PI / 4 : -Math.PI / 4;
+          ctx.rotate(angle);
+          ctx.fillStyle = '#cbd5e1';
+          ctx.fillRect(-22, -3, 44, 6);
+          ctx.strokeStyle = '#ffd166';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(-22, -3, 44, 6);
+        }
+        ctx.restore();
+
+        ctx.fillStyle = '#8aa0b8';
+        ctx.font = '11px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(m.id, mx, my + 28);
+      });
+
+      // Draw targets
+      targets.forEach((t) => {
+        const tx = t.gx * W;
+        const ty = t.gy * H;
+        const active = hitTarget && hitTarget.name === t.name;
+        ctx.fillStyle = active ? t.color : '#131d29';
+        ctx.strokeStyle = t.color;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(tx, ty, 18, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '11px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(t.name, tx, ty + 32);
+      });
+
+      routeLog.innerHTML =
+        `Bounces: ${bounces.length ? bounces.join(' → ') : 'Direct'}<br>` +
+        `Target: <span style="color:${hitTarget ? hitTarget.color : '#f87171'}">${hitTarget ? hitTarget.name + ' (LOCKED ON)' : 'None'}</span>`;
+
+      requestAnimationFrame(draw);
+    }
+
+    renderSwitches();
+    draw();
+  </script>
+</body>
+</html>
