@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Phase 14 — Level 4: The Powder Magazine</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: radial-gradient(circle at 50% 25%, #1c1012, #070405);
+      color: #f4e4d4;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+    }
+    header {
+      text-align: center;
+      margin-bottom: 14px;
+    }
+    h1 {
+      font-size: 1.35rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #f87171;
+    }
+    p.subtitle {
+      font-size: 0.88rem;
+      color: #b89aa0;
+      margin-top: 4px;
+    }
+    .mag-wrap {
+      width: 100%;
+      max-width: 1040px;
+      background: #140c0e;
+      border: 2px solid #5c2428;
+      border-radius: 14px;
+      padding: 18px;
+      display: grid;
+      grid-template-columns: 1fr 290px;
+      gap: 18px;
+    }
+    @media (max-width: 860px) {
+      .mag-wrap { grid-template-columns: 1fr; }
+    }
+    .stage {
+      background: #080405;
+      border: 2px solid #3d181b;
+      border-radius: 10px;
+      min-height: 420px;
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .hud {
+      background: #1a1012;
+      border: 1px solid #4a2024;
+      border-radius: 10px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .ctrl-card {
+      background: #10090b;
+      border: 1px solid #3d1c20;
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.84rem;
+    }
+    button {
+      padding: 6px 12px;
+      background: #4a1c20;
+      color: #ffd166;
+      border: 1px solid #f87171;
+      border-radius: 6px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .charge-bar {
+      width: 100%;
+      height: 14px;
+      background: #080405;
+      border: 1px solid #4a2024;
+      border-radius: 7px;
+      overflow: hidden;
+    }
+    .charge-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #f87171, #facc15, #4ade80);
+      transition: width 0.1s linear;
+    }
+    .status-box {
+      margin-top: auto;
+      padding: 12px;
+      border-radius: 8px;
+      background: #241215;
+      border: 1px solid #7f1d1d;
+      text-align: center;
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: #f87171;
+    }
+    .status-box.unlocked {
+      background: #0f2922;
+      border-color: #4ade80;
+      color: #4ade80;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Phase 14 — Level 4: The Powder Magazine</h1>
+    <p class="subtitle">Evade moving cannon blasts that obstruct optics and charge the Magazine Vault Lock</p>
+  </header>
+
+  <div class="mag-wrap">
+    <div class="stage">
+      <canvas id="mag-canvas"></canvas>
+    </div>
+
+    <div class="hud">
+      <div class="ctrl-card">
+        <div>Spectroscope Position<br><span id="pos-lbl" style="color:#7ee8fa;font-family:monospace">Upper Catwalk</span></div>
+        <button id="pos-btn">Move</button>
+      </div>
+
+      <div class="ctrl-card">
+        <div>Mirror M1<br><span id="m1-lbl" style="color:#ffd166;font-family:monospace">+45°</span></div>
+        <button id="m1-btn">Rotate</button>
+      </div>
+
+      <div class="ctrl-card">
+        <div>Mirror M2<br><span id="m2-lbl" style="color:#ffd166;font-family:monospace">-45°</span></div>
+        <button id="m2-btn">Rotate</button>
+      </div>
+
+      <div>
+        <div style="font-size:0.8rem; margin-bottom:5px; color:#b89aa0;">Vault Lock Charge: <span id="charge-pct">0%</span></div>
+        <div class="charge-bar"><div class="charge-fill" id="charge-fill"></div></div>
+      </div>
+
+      <div class="status-box" id="mag-status">MAGAZINE LOCK: ENGAGED</div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('mag-canvas');
+    const ctx = canvas.getContext('2d');
+
+    let pos = 'upper'; // 'upper' | 'lower'
+    let m1 = 'pos45';
+    let m2 = 'neg45';
+    let charge = 0;
+    let t = 0;
+
+    const posLbl = document.getElementById('pos-lbl');
+    const m1Lbl = document.getElementById('m1-lbl');
+    const m2Lbl = document.getElementById('m2-lbl');
+    const chargePct = document.getElementById('charge-pct');
+    const chargeFill = document.getElementById('charge-fill');
+    const magStatus = document.getElementById('mag-status');
+
+    document.getElementById('pos-btn').addEventListener('click', () => {
+      pos = pos === 'upper' ? 'lower' : 'upper';
+      posLbl.textContent = pos === 'upper' ? 'Upper Catwalk' : 'Lower Deck';
+    });
+    document.getElementById('m1-btn').addEventListener('click', () => {
+      m1 = m1 === 'pos45' ? 'neg45' : 'pos45';
+      m1Lbl.textContent = m1 === 'pos45' ? '+45°' : '-45°';
+    });
+    document.getElementById('m2-btn').addEventListener('click', () => {
+      m2 = m2 === 'pos45' ? 'neg45' : 'pos45';
+      m2Lbl.textContent = m2 === 'pos45' ? '+45°' : '-45°';
+    });
+
+    function resize() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      canvas.width = rect.width;
+      canvas.height = rect.height;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    function draw() {
+      t += 0.025;
+      const W = canvas.width;
+      const H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+
+      const yUp = H * 0.28;
+      const yLow = H * 0.72;
+
+      // Moving Cannon Blast hazard sweeping horizontally
+      const blastX = W * 0.5 + Math.sin(t * 0.9) * (W * 0.28);
+      const blastR = 48;
+      const blastGrad = ctx.createRadialGradient(blastX, H * 0.5, 6, blastX, H * 0.5, blastR * 1.6);
+      blastGrad.addColorStop(0, 'rgba(248, 113, 113, 0.85)');
+      blastGrad.addColorStop(0.6, 'rgba(251, 146, 60, 0.35)');
+      blastGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = blastGrad;
+      ctx.beginPath();
+      ctx.arc(blastX, H * 0.5, blastR * 1.6, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Emitter at player's position
+      const ey = pos === 'upper' ? yUp : yLow;
+      ctx.fillStyle = '#7ee8fa';
+      ctx.fillRect(24, ey - 12, 24, 24);
+
+      const m1x = W * 0.32, m1y = ey;
+      const m2x = W * 0.68, m2y = H * 0.5;
+      const rx = W - 55, ry = H * 0.5;
+
+      // Check if blast obstructs the center lane
+      const obstructed = Math.abs(blastX - W * 0.5) < 55;
+
+      ctx.strokeStyle = obstructed ? 'rgba(248, 113, 113, 0.4)' : '#fb923c';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(48, ey);
+      ctx.lineTo(m1x, m1y);
+
+      let hittingReceiver = false;
+      if (!obstructed) {
+        if ((pos === 'upper' && m1 === 'pos45') || (pos === 'lower' && m1 === 'neg45')) {
+          ctx.lineTo(m2x, m2y);
+          if (m2 === 'neg45') {
+            ctx.lineTo(rx, ry);
+            hittingReceiver = true;
+          }
+        }
+      }
+      ctx.stroke();
+
+      // Draw Mirrors
+      const drawMirror = (x, y, state, lbl) => {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(state === 'pos45' ? Math.PI / 4 : -Math.PI / 4);
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(-20, -3, 40, 6);
+        ctx.restore();
+        ctx.fillStyle = '#b89aa0';
+        ctx.font = '11px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(lbl, x, y + 26);
+      };
+      drawMirror(m1x, m1y, m1, 'M1');
+      drawMirror(m2x, m2y, m2, 'M2');
+
+      // Receiver
+      ctx.fillStyle = hittingReceiver ? '#4ade80' : '#1a1012';
+      ctx.strokeStyle = '#fb923c';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(rx, ry, 20, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+      if (hittingReceiver && charge < 100) {
+        charge = Math.min(100, charge + 0.6);
+      }
+      chargePct.textContent = `${Math.round(charge)}%`;
+      chargeFill.style.width = `${charge}%`;
+
+      if (charge >= 100) {
+        magStatus.textContent = 'MAGAZINE LOCK: UNLOCKED!';
+        magStatus.classList.add('unlocked');
+      }
+
+      requestAnimationFrame(draw);
+    }
+
+    draw();
+  </script>
+</body>
+</html>
