@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Phase 13 — Level 3: The Flooded Observatory</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: radial-gradient(circle at 50% 20%, #091d2e, #03080f);
+      color: #e2ecf5;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+    }
+    header {
+      text-align: center;
+      margin-bottom: 14px;
+    }
+    h1 {
+      font-size: 1.35rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #7ee8fa;
+    }
+    p.subtitle {
+      font-size: 0.88rem;
+      color: #8aa0b8;
+      margin-top: 4px;
+    }
+    .obs-wrap {
+      width: 100%;
+      max-width: 1040px;
+      background: #0b141f;
+      border: 2px solid #254159;
+      border-radius: 14px;
+      padding: 18px;
+      display: grid;
+      grid-template-columns: 1fr 300px;
+      gap: 18px;
+    }
+    @media (max-width: 860px) {
+      .obs-wrap { grid-template-columns: 1fr; }
+    }
+    .stage {
+      background: #03070c;
+      border: 2px solid #1b3145;
+      border-radius: 10px;
+      min-height: 440px;
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .hud {
+      background: #101b27;
+      border: 1px solid #243b52;
+      border-radius: 10px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .ctrl-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 0.82rem;
+    }
+    .ctrl-label {
+      display: flex;
+      justify-content: space-between;
+      color: #b8cadb;
+    }
+    .ctrl-label span.val {
+      font-family: monospace;
+      color: #ffd166;
+    }
+    select, input[type="range"] {
+      width: 100%;
+      cursor: pointer;
+    }
+    select {
+      background: #091017;
+      color: #e2ecf5;
+      border: 1px solid #2d465e;
+      border-radius: 6px;
+      padding: 6px;
+    }
+    .status-box {
+      margin-top: auto;
+      padding: 12px;
+      border-radius: 8px;
+      background: #1f1418;
+      border: 1px solid #7f1d1d;
+      text-align: center;
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: #f87171;
+    }
+    .status-box.unlocked {
+      background: #0f2922;
+      border-color: #4ade80;
+      color: #4ade80;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Phase 13 — Level 3: The Flooded Observatory</h1>
+    <p class="subtitle">Tune both prisms and filtered starlight sources through water-distorted pathways</p>
+  </header>
+
+  <div class="obs-wrap">
+    <div class="stage">
+      <canvas id="obs-canvas"></canvas>
+    </div>
+
+    <div class="hud">
+      <div class="ctrl-group">
+        <div class="ctrl-label"><span>Source A Filter</span></div>
+        <select id="src-a">
+          <option value="white">Full Spectrum (White)</option>
+          <option value="red">Ember Filter (650 nm)</option>
+          <option value="blue">Tide Filter (460 nm)</option>
+        </select>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-label">
+          <span>Prism 1 Angle</span>
+          <span class="val" id="p1-val">0°</span>
+        </div>
+        <input type="range" id="p1-ctrl" min="-25" max="25" step="1" value="0" />
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-label"><span>Source B Filter</span></div>
+        <select id="src-b">
+          <option value="green">Crystal Filter (532 nm)</option>
+          <option value="blue">Tide Filter (460 nm)</option>
+        </select>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-label">
+          <span>Prism 2 Angle</span>
+          <span class="val" id="p2-val">0°</span>
+        </div>
+        <input type="range" id="p2-ctrl" min="-25" max="25" step="1" value="0" />
+      </div>
+
+      <div class="status-box" id="obs-status">Observatory Receivers: 0 / 3</div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('obs-canvas');
+    const ctx = canvas.getContext('2d');
+    const srcA = document.getElementById('src-a');
+    const srcB = document.getElementById('src-b');
+    const p1Ctrl = document.getElementById('p1-ctrl');
+    const p2Ctrl = document.getElementById('p2-ctrl');
+    const p1Val = document.getElementById('p1-val');
+    const p2Val = document.getElementById('p2-val');
+    const obsStatus = document.getElementById('obs-status');
+
+    let t = 0;
+
+    function resize() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      canvas.width = rect.width;
+      canvas.height = rect.height;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    function drawWavyBeam(x1, y1, x2, y2, color) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      const steps = 16;
+      for (let i = 0; i <= steps; i++) {
+        const u = i / steps;
+        const x = x1 + (x2 - x1) * u;
+        const wave = Math.sin(u * 10 + t * 3) * 3.5 * Math.sin(u * Math.PI);
+        const y = y1 + (y2 - y1) * u + wave;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+
+    function drawPrism(x, y, deg) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate((deg * Math.PI) / 180);
+      ctx.fillStyle = 'rgba(126, 232, 250, 0.2)';
+      ctx.strokeStyle = '#7ee8fa';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, -28); ctx.lineTo(26, 20); ctx.lineTo(-26, 20); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+
+    function draw() {
+      t += 0.02;
+      const W = canvas.width;
+      const H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+
+      // Celestial dome rings
+      ctx.strokeStyle = 'rgba(126, 232, 250, 0.08)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(W * 0.5, H * 0.5, 160, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(W * 0.5, H * 0.5, 230, 0, Math.PI * 2); ctx.stroke();
+
+      const p1Deg = parseInt(p1Ctrl.value, 10);
+      const p2Deg = parseInt(p2Ctrl.value, 10);
+      p1Val.textContent = `${p1Deg}°`;
+      p2Val.textContent = `${p2Deg}°`;
+
+      const yA = H * 0.30;
+      const yB = H * 0.70;
+      const p1x = W * 0.42;
+      const p2x = W * 0.42;
+
+      // Sources
+      const colA = srcA.value === 'red' ? '#ef4444' : srcA.value === 'blue' ? '#38bdf8' : '#ffffff';
+      const colB = srcB.value === 'green' ? '#4ade80' : '#38bdf8';
+
+      ctx.fillStyle = colA;
+      ctx.fillRect(25, yA - 12, 24, 24);
+      ctx.fillStyle = colB;
+      ctx.fillRect(25, yB - 12, 24, 24);
+
+      drawWavyBeam(49, yA, p1x, yA, colA);
+      drawWavyBeam(49, yB, p2x, yB, colB);
+
+      drawPrism(p1x, yA, p1Deg);
+      drawPrism(p2x, yB, p2Deg);
+
+      const receivers = [
+        { x: W - 65, y: H * 0.22, col: '#ef4444', name: 'Ember (650nm)',   lit: false },
+        { x: W - 65, y: H * 0.50, col: '#4ade80', name: 'Crystal (532nm)', lit: false },
+        { x: W - 65, y: H * 0.78, col: '#38bdf8', name: 'Tide (460nm)',    lit: false }
+      ];
+
+      // Outgoing from Prism 1
+      if (srcA.value === 'white' || srcA.value === 'red') {
+        const ty = yA - 28 + p1Deg * 2.2;
+        drawWavyBeam(p1x + 12, yA, receivers[0].x, ty, '#ef4444');
+        if (Math.abs(ty - receivers[0].y) < 18) receivers[0].lit = true;
+      }
+      if (srcA.value === 'white' || srcA.value === 'blue') {
+        const ty = yA + 30 + p1Deg * 2.2;
+        drawWavyBeam(p1x + 12, yA, receivers[2].x, ty, '#38bdf8');
+        if (Math.abs(ty - receivers[2].y) < 18) receivers[2].lit = true;
+      }
+
+      // Outgoing from Prism 2
+      const ty2 = yB - 35 + p2Deg * 2.2;
+      drawWavyBeam(p2x + 12, yB, receivers[1].x, ty2, colB);
+      if (srcB.value === 'green' && Math.abs(ty2 - receivers[1].y) < 18) receivers[1].lit = true;
+      if (srcB.value === 'blue' && Math.abs(ty2 - receivers[2].y) < 18) receivers[2].lit = true;
+
+      let litCount = 0;
+      receivers.forEach((rx) => {
+        if (rx.lit) litCount++;
+        ctx.fillStyle = rx.lit ? rx.col : '#101b27';
+        ctx.strokeStyle = rx.col;
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(rx.x, rx.y, 18, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '11px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(rx.name, rx.x, rx.y + 32);
+      });
+
+      if (litCount === 3) {
+        obsStatus.textContent = 'Observatory Astrolabe: UNLOCKED (3 / 3)';
+        obsStatus.classList.add('unlocked');
+      } else {
+        obsStatus.textContent = `Observatory Receivers: ${litCount} / 3`;
+        obsStatus.classList.remove('unlocked');
+      }
+
+      requestAnimationFrame(draw);
+    }
+
+    draw();
+  </script>
+</body>
+</html>
